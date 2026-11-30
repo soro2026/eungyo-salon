@@ -7522,6 +7522,15 @@ function closeCredCard(){
 function openMailCard(unreadFirst){
   try{ closeStory(); }catch(e){}
   try{ closeMaison(); }catch(e){}
+  /* ⭐⭐ 1130 소로 — 「타륜의 작은 봉투를 눌러 편지를 펴면, 큰 빨간 봉투가 또 돌며 편지를 가로막는다」.
+       위의 closeStory · closeMaison 은 「지구로 돌아왔다」고 여겨 0.7초 뒤 새 편지를 잰다(egMailRecheck · 1113).
+       판 도중에 온 편지가 있으면 그 재기가 큰 봉투를 띄웠고, 봉투가 막 펼친 편지 위를 덮었다.
+     ⭐ 우편함을 여는 길에서는 잴 까닭이 없다 — 지금 그 편지를 읽으러 들어가는 중이다.
+       걸어 둔 재기를 무르고, 떠 있던 봉투를 걷고, 지금 든 편지로는 다시 돌지 않게 눈금을 올린다. */
+  clearTimeout(_mailRecheckT);
+  { const fly = document.getElementById("mailFly");
+    if (fly) fly.classList.remove("on","rest","opening","tuck"); }
+  { const now = new Date(); if (now > mailBaseline) mailBaseline = now; }
   try{ if (window._openNavPanel) window._openNavPanel(false); }catch(e){}   /* 타륜 접기 */
   viewer.useDefaultRenderLoop = false;
   const f = document.getElementById("mailFrame");
@@ -7605,12 +7614,16 @@ async function flyMailEnvelope(){
   if (mailFlewThisSession) return;
   const fly = document.getElementById("mailFly");
   if (!fly) return;
+  /* ⭐ 1130 — 우편함이 펼쳐져 있는 동안에는 봉투가 뜨지 않는다. 편지 위를 덮는 봉투는 알림이 아니라 가림막이다. */
+  { const mc = document.getElementById("mailCard"); if (mc && mc.classList.contains("in")) return; }
   try{
     const { data:{ session } } = await supa.auth.getSession();
     if (!session) return;                        /* 로그인 전에는 묻지도 않는다 */
     const { data, error } = await supa.rpc("eg_has_unread");
     if (error || data !== true) return;          /* 안 읽은 것이 없으면 조용하다 */
   }catch(e){ return; }
+  /* 묻는 사이에 우편함이 열렸을 수도 있다 — 한 번 더 본다 */
+  { const mc = document.getElementById("mailCard"); if (mc && mc.classList.contains("in")) return; }
 
   mailFlewThisSession = true;
   { const latest = await egUnreadLatest(); if (latest && latest > mailBaseline) mailBaseline = latest; }   /* 1113 — 알린 편지까지 */
