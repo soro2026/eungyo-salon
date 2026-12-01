@@ -269,6 +269,7 @@
   }
   .l-act:hover{ color:#3a2f21; border-bottom-color:rgba(120,96,58,.45); }
   .l-act.warn{ color:#9a5548; }
+  .l-noreply{ font-size:11.5px; color:#8a7a5e; letter-spacing:.01em; margin-right:6px; }   /* 1201 기관 편지 안내 */
   .l-act.next{ color:#3a2f21; border-bottom-color:rgba(120,96,58,.45); }
   /* ⭐ 0813 소로 — 막대를 걷었으니 「아래가 더 있다」를 알릴 표가 필요하다.
      ⚠ 실제로 남았을 때만 뜬다. 짧은 편지에도 뜨면 거짓말이 되고,
@@ -915,9 +916,15 @@ function actsHtml(){
   const out  = inBundle ? `<button class="l-act" onclick="leaveBundle()">우편함으로</button>` : '';
   const next = inBundle && BUNDLE.length
              ? `<button class="l-act next" onclick="closeRead()">다음 편지 ›</button>` : '';
-  if(tab === 'in')  return `${out}<button class="l-act" onclick="replyMsg()">답장</button>
+  /* ⭐ 1201 소로 — 기관 이름 편지(콜레주 드 콤포스텔라 등)는 답장을 받지 않는다.
+       답장 자리에 안내 한 줄과 「운영자에게 편지 쓰기」 */
+  const reply = (open && open.no_reply)
+    ? `<span class="l-noreply">답장을 받지 않는 편지입니다 · 문의는 운영자 소로(soro)에게</span>
+       <button class="l-act" onclick="askOperator()">운영자에게 편지 쓰기</button>`
+    : `<button class="l-act" onclick="replyMsg()">답장</button>`;
+  if(tab === 'in')  return `${out}${reply}
                             <button class="l-act" onclick="archiveMsg(true)">보관하기</button>${next}`;
-  if(tab === 'arc') return `<button class="l-act" onclick="replyMsg()">답장</button>
+  if(tab === 'arc') return `${reply}
                             <button class="l-act" onclick="archiveMsg(false)">우편함으로</button>
                             <button class="l-act warn" onclick="removeMsg()">버리기</button>`;
   return `${open && !open.read_at ? '<button class="l-act" onclick="editMsg()">수정</button>' : ''}
@@ -987,9 +994,17 @@ async function removeMsg(){
 function replyMsg(){
   /* ⚠ 0814 — 제목이 사라지면서 「Re:」도 함께 걷혔다.
      답장인지는 본문이 말한다 — 받는 이가 이미 정해져 있는 것으로 족하다. */
+  if(open.no_reply){ askOperator(); return; }
   const to = open.who_id, who = open.who;
   closeRead();
   openCompose(to, who);
+}
+/* ⭐ 1201 — 답장 받지 않는 편지에서 운영자에게. 기관 편지의 보낸이 자리(who_id)가 곧 운영자다.
+     받는 이 이름은 openCompose가 eg_writable_people에서 찾아 쓴다(못 찾으면 「운영자」) */
+function askOperator(){
+  const to = open.who_id;
+  closeRead();
+  openCompose(to, '운영자');
 }
 
 /* ══════ 쓰기 — 편지지 위에서 (0814) ══════
