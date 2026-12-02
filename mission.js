@@ -16,7 +16,7 @@
   const C = () => (typeof supa !== 'undefined' && supa) ? supa : (window.supa || null);
   const pad = n => String(n).padStart(2, '0');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const NUM = { 1:'한', 2:'두', 3:'세', 4:'네', 5:'다섯' };
+  const NUM = { 1:'한', 2:'두', 3:'세', 4:'네', 5:'다섯', 6:'여섯', 7:'일곱', 8:'여덟', 9:'아홉', 10:'열' };   /* 1202 — 묶음 5 여섯 장 · 묶음 6 일곱 장 */
   const GRAD = ['linear-gradient(165deg,#173a6b,#2f6fb3 55%,#102a4f)', 'linear-gradient(165deg,#6b1f1f,#c2452d 55%,#4a1414)',
                 'linear-gradient(165deg,#14532d,#2f8f4e 55%,#0f3a20)', 'linear-gradient(165deg,#6b4a12,#d39a22 55%,#4a330c)',
                 'linear-gradient(165deg,#3b1d5c,#7a4bb0 55%,#29143f)'];
