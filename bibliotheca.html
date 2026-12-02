@@ -90,6 +90,11 @@ html,body{height:100%;background:#0d0a07;color:#e8ddc4;
      감싸개가 그림에 딱 맞게 오므라들도록 한다. */
 .bk{position:relative;flex:none;cursor:pointer;transition:transform .22s ease;}
 .bk:hover{transform:translateY(-7px);}
+/* ⭐ 1202 소로 — EG탐험대 미션 22 「맨 처음 꽂힌 책」. 카드가 열려 있는 동안만 가장 먼저 꽂힌 책등 꼭대기에 작은 표시 */
+.bk.first::before{content:"";position:absolute;left:50%;top:-14px;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);
+  background:#e9c46a;box-shadow:0 0 10px rgba(233,196,106,.95),0 0 22px rgba(233,196,106,.55);border-radius:2px;
+  animation:bkFirst 2.2s ease-in-out infinite;z-index:2;pointer-events:none;}
+@keyframes bkFirst{0%,100%{opacity:.55;}50%{opacity:1;}}
 .spine{display:block;height:100%;width:auto;
   filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));}
 /* 책등 제목 — 치타델레 .f4-book-text 계보(0807).
@@ -706,6 +711,7 @@ const CODE=qs.get('code')||'trinity';
 const RACKS=3, PER_RACK=12, PER_PAGE=RACKS*PER_RACK;
 
 let HALL=null, HALLS=null, SHELF=null, BOOKS=[], PAGE=0, UID=null, moved=false;
+let FIRST_FLAG=false;   /* 1202 — 미션 22 「맨 처음 꽂힌 책」이 열려 있으면 BOOKS[0] 책등에 표시 */
 
 /* ?edit — 살롱지기만. 손님은 이 갈래를 통째로 안 탄다(천문대 0801 문법) */
 const EDIT = new URLSearchParams(location.search).has('edit');
@@ -1051,6 +1057,23 @@ async function loadBooks(){
   BOOKS.sort((a,b)=> a.at - b.at);      /* 만난 순서 — 한스푼도 제 순번에 그냥 꽂힌다(0816 소로) */
   PAGE = 0;                             /* 0 = 가장 최근 묶음 */
   paint();
+  firstBookFlag();
+}
+
+/* ⭐ 1202 소로 — EG탐험대 미션 22 「맨 처음 꽂힌 책」.
+   진행 중인 카드가 「first_book」 기록을 기다리고 있으면(번호가 아니라 기록 이름으로 알아본다)
+   가장 먼저 꽂힌 한 권(BOOKS[0])에 표시를 세우고, 그 책이 있는 맨 뒤 쪽을 먼저 펴 둔다.
+   그 책을 펼치면 탐험 기록 first_book 한 줄 — 판정은 서버(eg_mission_check · mark). */
+async function firstBookFlag(){
+  if(!BOOKS.length) return;
+  try{
+    const { data:d } = await supa.rpc('eg_mission_now');
+    const o = d && d.ok ? d.open : null;
+    if(!(o && !o.reached && o.mark_kind === 'first_book')) return;
+    FIRST_FLAG = true;
+    PAGE = pageCount() - 1;             /* 가장 오래된 쪽 — 첫 책이 사는 곳 */
+    paint();
+  }catch(e){}
 }
 
 /* 페이지 0 = 최신 36권. 뒤로 갈수록 과거.
@@ -1078,7 +1101,7 @@ function paint(){
     const seg=list.slice(r*PER_RACK, (r+1)*PER_RACK);
     if(!seg.length){ racks.push('<div class="rack"></div>'); continue; }
     const spines=seg.map((b,i)=>
-      `<div class="bk" data-i="${r*PER_RACK+i}" title="${esc(b.answer)}"
+      `<div class="bk${(FIRST_FLAG && b===BOOKS[0]) ? ' first' : ''}" data-i="${r*PER_RACK+i}" title="${esc(b.answer)}"
             style="height:${(94*bookScale(b.answer)).toFixed(1)}%">
          <img class="spine" src="${bookImg(b.answer)}" alt="${esc(b.answer)}" loading="lazy">
          <span class="bkt">${esc(shortTitle(b.answer, b.kind==='spoon' ? 18 : SPINE_MAX))}</span>
@@ -1140,6 +1163,12 @@ function turn(d){
    ⭐ 열 때 한 건만 받아 온다. 258종을 미리 받으면 문 여는 데만 몇 초가 걸린다. */
 function openCard(b){
   if(!b || (EDIT && $('#shelf').classList.contains('edit'))) return;
+  if(FIRST_FLAG && b===BOOKS[0]){        /* 1202 — 미션 22 · 맨 처음 꽂힌 책을 펼쳤다 */
+    try{
+      const M = window.egMission || (window.parent !== window && window.parent.egMission);
+      if (M && M.mark) M.mark('first_book', String(b.answer || ''));
+    }catch(e){}
+  }
   f4OpenBook(b);          /* 책등을 누르면 곧장 표지가 선다 — 중간 카드는 없다 */
 }
 

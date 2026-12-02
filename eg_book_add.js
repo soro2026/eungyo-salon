@@ -288,6 +288,12 @@
       /* 들고 있던 목록에 바로 얹는다 — 다시 읽으러 안 나간다.
          ⭐ 방금 들인 책이 다음 검색에서 곧바로 「이미 있음」으로 뜬다 */
       if (row && IDX.owner === ownerId && IDX.rows) IDX.rows.unshift(row);
+      /* ⭐ 1202 소로 — EG탐험대 미션 29 「잊지 못하는 한 권」. 판정은 서버(eg_mission_check · wk_book)가 표를 보고 한다.
+         ⚠ 분더카머에는 mission.js 가 없다 — 바깥 타륜(terra)의 egMission 에 한 번 물어보게 한다 */
+      try {
+        var M = window.egMission || (window.parent !== window && window.parent.egMission);
+        if (M && typeof M.check === 'function') M.check();
+      } catch (e) {}
       return { row: row, via: via, w: w, h: h, cover_url: cover_url, seq: seq };
     });
   }

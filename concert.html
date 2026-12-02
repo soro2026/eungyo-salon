@@ -808,10 +808,20 @@ async function toggleSongVoice(){
   SONG_AUDIO=new Audio(SONG_VOICE.url);
   SONG_AUDIO.preload='none';
   ['play','pause'].forEach(ev=> SONG_AUDIO.addEventListener(ev, paintSongVoice));
-  SONG_AUDIO.addEventListener('ended', ()=>{ paintSongVoice(); wakeSong(); });
+  SONG_AUDIO.addEventListener('ended', ()=>{ paintSongVoice(); songVoiceDone(); wakeSong(); });
   SONG_AUDIO.addEventListener('error', ()=>{ $('#barVoice').textContent='음성을 못 받았습니다';
     console.warn('[EG] 곡 낭독 파일을 못 받았습니다:', SONG_VOICE.url); });
   SONG_AUDIO.play().catch(e=> console.warn('[EG] 곡 낭독 재생', e));
+}
+
+/* ⭐ 1202 소로 — EG탐험대 미션 24 「곡 이야기」. 「▶ 이 곡 이야기」를 끝까지 들으면 닿는다(19 art_voice와 한 결).
+   곡 하나마다 한 번만 적는다 — 낭독 상태(voice-state)가 끝난 채로 여러 번 내려와도 겹치지 않게. */
+let SONG_VOICE_DONE=null;
+function songVoiceDone(){
+  const id=String((SONG && SONG.id) || '');
+  if(!id || SONG_VOICE_DONE===id) return;
+  SONG_VOICE_DONE=id;
+  try{ if(window.egMission && window.egMission.mark) window.egMission.mark('song_voice', id); }catch(e){}
 }
 
 /* 설명이 끝났다 — 재워 둔 곡을 그 자리에서 깨운다 */
@@ -845,7 +855,7 @@ window.addEventListener('message', e=>{
   const wasMine = SONG_NOW && SONG_NOW.scope==='song' && String(SONG_NOW.ref)===String(SONG&&SONG.id);
   SONG_NOW = d.ref ? d : null;
   const mine = d.scope==='song' && String(d.ref)===String(SONG&&SONG.id);
-  if(wasMine && mine && d.ended) wakeSong();     /* 설명이 끝났다 → 곡을 되돌린다 */
+  if(wasMine && mine && d.ended){ songVoiceDone(); wakeSong(); }     /* 설명이 끝났다 → 곡을 되돌린다 */
   paintSongVoice();
 });
 
