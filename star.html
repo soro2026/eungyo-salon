@@ -447,6 +447,17 @@ body::-webkit-scrollbar{display:none}
   .back-link{top:14px;left:12px;font-size:12.5px;padding:7px 13px}
   .modal-box{padding:20px 18px 22px}
 }
+/* ⭐ 1203 소로 — 응답의 정원 에세이에도 공감 한마디(300자 · 쓴 사람만 지움). 알림은 없고 글쓴이의 자화상 「받은 한마디」로 모인다 */
+.story-talk{margin-top:16px;padding-top:12px;border-top:1px dashed var(--rule)}
+.st-line{font-size:13.5px;line-height:1.65;color:var(--ink-body);padding:3px 0;word-break:break-word}
+.st-line b{color:var(--ink);font-weight:700;margin-right:6px}
+.st-at{font-size:11px;color:var(--ink-faint);margin-left:6px;white-space:nowrap}
+.st-del{background:none;border:0;padding:0;color:var(--ink-faint);font-size:11px;cursor:pointer;margin-left:6px;text-decoration:underline}
+.st-form{display:flex;gap:6px;margin-top:8px}
+.st-in{flex:1;min-width:0;font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:#fff;color:var(--ink)}
+.st-send{font:inherit;font-size:13px;padding:7px 12px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.st-send:disabled{opacity:.5;cursor:default}
+.st-err{font-size:12px;color:#b4442b;margin-top:4px}
 </style>
 </head>
 <body>
@@ -1746,6 +1757,7 @@ async function loadContents(starId) {
 
   list.innerHTML = '<div class="scene-list">' +
     contents.map(item => renderContent(item, nickMap)).join('') + '</div>';
+  loadEssayTalk(contents.map(c => c.id));
 
   /* 접기·펴기 — 0층과 같은 위임. ⚠ 두 번 걸면 두 번 토글되어 안 열린다.
      loadContents는 기고 뒤에도 다시 불리므로 표식으로 한 번만 건다. */
@@ -1766,6 +1778,68 @@ async function loadContents(starId) {
       }
     });
   }
+}
+
+/* ══ 공감 한마디 (1203 소로 「응답의 정원 에세이에도 댓글 필요」) ══
+   ⭐ 탐험대 소감 한마디(1119)와 같은 꼴 — 300자 · 쓴 사람만 지움 · 숫자 세지 않음.
+   ⚠ 표(star_content_talk)는 손님 브라우저가 직접 만지지 않는다. star_talk_list · post · delete 함수로만.
+   ⭐ 알림은 없다 — 글쓴이는 교양 자화상 › 나의 글모음 › 「받은 한마디」에서 NEW 로 만난다. */
+let ESSAY_TALK_IDS = [];
+let ESSAY_TALK_ME = false;
+function talkWhen(iso){
+  const k = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  return (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0');
+}
+async function loadEssayTalk(ids){
+  ESSAY_TALK_IDS = ids || ESSAY_TALK_IDS;
+  if (!ESSAY_TALK_IDS.length) return;
+  try { const ss = await supa.auth.getSession(); ESSAY_TALK_ME = !!(ss && ss.data && ss.data.session); } catch (e) { ESSAY_TALK_ME = false; }
+  let rows = [];
+  try { const { data } = await supa.rpc('star_talk_list', { p_content_ids: ESSAY_TALK_IDS }); rows = data || []; } catch (e) {}
+  const esc = t => String(t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  document.querySelectorAll('#essay-list .story-talk[data-cid]').forEach(box => {
+    const cid = Number(box.dataset.cid);
+    const mine = rows.filter(r => Number(r.content_id) === cid);
+    box.innerHTML = mine.map(r => '<div class="st-line"><b>' + esc(r.nickname) + '</b>' + esc(r.body)
+        + '<span class="st-at">' + talkWhen(r.at) + '</span>'
+        + (r.mine ? '<button class="st-del" type="button" data-sdel="' + r.id + '">지우기</button>' : '') + '</div>').join('')
+      + (ESSAY_TALK_ME
+          ? '<div class="st-form"><input class="st-in" type="text" maxlength="300" placeholder="공감 한마디 남기기" aria-label="공감 한마디">'
+            + '<button class="st-send" type="button" data-ssend="' + cid + '">남기기</button></div><div class="st-err" hidden></div>'
+          : '');
+  });
+  const list = document.getElementById('essay-list');
+  if (list && !list.dataset.talkBound) {
+    list.dataset.talkBound = '1';
+    list.addEventListener('click', async e => {
+      const send = e.target.closest('[data-ssend]');
+      const del  = e.target.closest('[data-sdel]');
+      if (send) { e.stopPropagation(); await sendEssayTalk(send); }
+      else if (del) {
+        e.stopPropagation();
+        try { await supa.rpc('star_talk_delete', { p_id: Number(del.dataset.sdel) }); } catch (er) {}
+        await loadEssayTalk();
+      }
+    });
+    list.addEventListener('keydown', async e => {
+      if (e.key !== 'Enter' || e.isComposing || !e.target.classList || !e.target.classList.contains('st-in')) return;
+      e.preventDefault();
+      const b = e.target.parentNode.querySelector('[data-ssend]'); if (b) await sendEssayTalk(b);
+    });
+  }
+}
+async function sendEssayTalk(btn){
+  const form = btn.parentNode, box = form.parentNode;
+  const inp = form.querySelector('.st-in'), err = box.querySelector('.st-err');
+  const body = (inp.value || '').trim(); if (!body || btn.disabled) return;
+  btn.disabled = true; if (err) err.hidden = true;
+  try {
+    const { data } = await supa.rpc('star_talk_post', { p_content_id: Number(btn.dataset.ssend), p_body: body });
+    if (!data || !data.ok) { if (err) { err.textContent = (data && data.msg) || '남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'; err.hidden = false; } return; }
+    await loadEssayTalk();
+  } catch (e) {
+    if (err) { err.textContent = '남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'; err.hidden = false; }
+  } finally { btn.disabled = false; }
 }
 
 function renderContent(item, nickMap) {
@@ -1789,6 +1863,7 @@ function renderContent(item, nickMap) {
       <div class="story-open">
         <div class="story-by">${avatar}${esc(author)} · ${date}</div>
         <div class="story-body">${esc(item.content || '')}</div>
+        <div class="story-talk" data-cid="${item.id}"></div>
       </div>
     </div>`;
 }
