@@ -256,7 +256,7 @@
         <div class="egm-eyebrow" id="egm-m-no">—</div>
         <div class="egm-title" id="egm-m-title" style="font-size:22px">—</div>
         <div class="egm-mq" id="egm-m-q">—</div>
-        <p class="egm-mhow"><b>이렇게 쓰시면 됩니다</b> — 방금 본 것과 떠오른 생각, 기억 하나를 이어 적어도 좋고, 물음과 조금 멀어져도 괜찮습니다. 200자를 넘기면 [저장]이 켜집니다.</p>
+        <p class="egm-mhow" id="egm-m-how"><b>이렇게 쓰시면 됩니다</b> — 방금 본 것과 떠오른 생각, 기억 하나를 이어 적어도 좋고, 물음과 조금 멀어져도 괜찮습니다. <span id="egm-m-min">200</span>자를 넘기면 [저장]이 켜집니다.</p>
         <textarea class="egm-ta" id="egm-m-ta" placeholder="떠오르는 대로 적어 주세요."></textarea>
         <div class="egm-hint" id="egm-m-hint">조금 더 적어 주세요</div>
         <label class="egm-consent"><input type="checkbox" id="egm-m-ok"><span>이 소감을 EG유니버스 홈페이지에 인용해도 좋습니다.<small>닉네임과 탐험대원 번호가 함께 실립니다. 언제든 [내 소감]에서 바꿀 수 있습니다.</small></span></label>
@@ -564,6 +564,8 @@
     $('egm-m-no').textContent = pad(c.no) + ' · ' + (c.kind || '');
     $('egm-m-title').textContent = c.title;
     $('egm-m-q').textContent = c.question;
+    /* 1203 소로 — 안내의 글자 수도 카드 설정을 따른다(33 귀환은 500자 · 안내에 200이 박혀 있었다) */
+    $('egm-m-min').textContent = Number(c.min_chars || 200).toLocaleString('ko-KR');
     $('egm-m-ta').value = c.essay || '';
     $('egm-m-ok').checked = !!c.voices_ok;
     $('egm-m-err').hidden = true;
