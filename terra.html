@@ -1539,7 +1539,8 @@ window.EGQ = (function(){
   #helmChat svg{ width:13px; height:13px; }
   .pol-new{ flex:none; align-self:center; margin:0 auto 0 2px; padding:0 5px; border-radius:3px; background:#f2c94c; color:#1d1812;
     font-family:'Pretendard', -apple-system, sans-serif; font-size:10px; font-weight:800; letter-spacing:.05em; line-height:16px; white-space:nowrap; }
-  #dockPolaris .dock-main span.pol-new::before{ display:none; }   /* 제목 앞 노란 점이 NEW 앞에도 붙지 않게 */
+  #dockPolaris .dock-main span.pol-new::before{ display:none; }
+  #dockPersona .dock-main .pol-new{ margin-left:6px; }   /* 제목 앞 노란 점이 NEW 앞에도 붙지 않게 */
   #dockMission[hidden]{ display:none; }
   #dockMission .dock-main #dockMissionMain::before{ content:""; display:inline-block; width:7px; height:7px; margin:0 7px 1px 0; border-radius:50%; background:#f2c94c; }
   #dockMissionMain{ white-space:nowrap; }
@@ -9891,8 +9892,9 @@ async function loadDock(){
       onClick: ()=> goToMyHome() });
 
     /* ANIMA 🪞 교양 자화상 — 직행 문. 구획 이름을 준 항목이므로 끝에 있어도 묻히지 않는다 */
-    items.push({ id:"persona", sec:"anima", cls:"uni",
-      html: '<div class="dock-main"><span>교양 자화상</span></div>'
+    items.push({ id:"persona", sec:"anima", cls:"uni", elId:"dockPersona",
+      /* ⭐ 1203 소로 — 받은 한마디(내 글에 달린 한마디 · 내 집에 두고 간 꽃)에 안 본 것이 있으면 NEW 하나. 숫자 없음 */
+      html: '<div class="dock-main"><span>교양 자화상</span>' + (window.EG_RECV_NEW ? '<span class="pol-new">NEW</span>' : '') + '</div>'
           + '<div class="dock-sub"></div>',
       sub: "내 교양의 아카이브",                     /* 0816 소로 문안 */
       onClick: ()=> enterRoomUrl("persona.html", "교양 자화상") });
@@ -10125,6 +10127,27 @@ window.closeTourLists = closeTourLists;
 </script>
 <!-- ⭐ 1111 — EG탐험대 미션 카드(카드판 · 진행 중 표 · 소감 창). 배선은 전부 mission.js -->
 <script src="mission.js?v=1203a"></script>
+<script>
+/* ⭐ 1203 소로 — 교양 자화상 NEW. 받은 한마디에 안 본 것이 있으면 타륜 「교양 자화상」 줄에 NEW 하나.
+     자화상 › 나의 글모음 › 「받은 한마디」를 열면 persona.html 이 eg_recv_seen 으로 지운다. */
+(function(){
+  async function recvPeek(){
+    try{
+      if(typeof supa === 'undefined' || !supa) return;
+      const s = await supa.auth.getSession(); if(!s || !s.data || !s.data.session) return;
+      const { data } = await supa.rpc('eg_recv_has_new');
+      window.EG_RECV_NEW = data === true;
+    }catch(e){ return; }
+    const card = document.getElementById('dockPersona'); if(!card) return;
+    const main = card.querySelector('.dock-main'); if(!main) return;
+    main.querySelectorAll('.pol-new').forEach(x => x.remove());
+    if(window.EG_RECV_NEW){ const b = document.createElement('span'); b.className = 'pol-new'; b.textContent = 'NEW'; main.appendChild(b); }
+  }
+  setTimeout(recvPeek, 4000);
+  setInterval(() => { if(!document.hidden) recvPeek(); }, 90000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) recvPeek(); });
+})();
+</script>
 <script>
 (function(){
   const card = document.getElementById('dockMission');

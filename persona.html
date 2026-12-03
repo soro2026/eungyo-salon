@@ -797,6 +797,15 @@
        그래서 시안 값을 그대로 쓸 수 있다 — 밤판에서 죽는 색이 없다. */
   .wload{ font:400 12.5px 'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif; color:#948b7a; line-height:1.7; padding:14px 2px; }
   .wlist{ display:block; }
+  /* ⭐ 1203 — 글모음 종이 위 두 갈래. 종이는 늘 미색이라 시안 값 그대로 */
+  .wtabs{ display:flex; gap:18px; margin:0 0 14px; padding:0 0 9px; border-bottom:1px solid #e6dfd0; }
+  .wtabs button{ position:relative; background:none; border:0; padding:0; cursor:pointer;
+    font:600 13px 'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif; letter-spacing:.04em; color:#b3aa99; }
+  .wtabs button.on{ color:#332e26; }
+  .wtabs button.on::after{ content:""; position:absolute; left:0; right:0; bottom:-10px; height:2px; background:#8a6d3b; }
+  .wt-dot{ display:inline-block; width:6px; height:6px; margin:0 0 6px 4px; border-radius:50%; background:#c9a961; vertical-align:middle; }
+  .wt-dot[hidden]{ display:none; }
+  .wnew{ font:600 10px 'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif; color:#8a6d3b; letter-spacing:.06em; margin:1px 0 0; }
 
   .witem{
     /* ⚠ 64px 은 시안 원값이다. 52px 로 줄였더니 「분더카머」(53px)가 한 픽셀 넘쳤다.
@@ -1133,7 +1142,7 @@
       <span class="cm-t cut">황금사과</span>
       <span class="cm-v cut" id="r-apple-side"></span>
     </button>
-    <button class="cm" type="button" data-go="writing">
+    <button class="cm" type="button" data-go="writing"><span class="cm-b" id="cm-b-writing" hidden></span>
       <span class="cm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7.4" y="3" width="12.2" height="15.4" rx="1.5"/><path d="M4.4 6.6v11.8a2.6 2.6 0 0 0 2.6 2.6h9.2"/><path d="M10.4 7.6h6.2M10.4 11h6.2M10.4 14.4h3.6"/></svg></span>
       <span class="cm-t cut">나의 글모음</span>
       <span class="cm-v cut" id="r-writing-side"></span>
@@ -1201,6 +1210,11 @@
       <div class="pmat">
         <div class="pglass"></div>
         <div class="poster" id="wpaper">
+          <!-- ⭐ 1203 소로 — 「받은 한마디」: 내 글에 달린 한마디 · 내 집에 두고 간 꽃. 알림은 없고, 안 본 것이 있으면 점 하나 -->
+          <div class="wtabs" id="wtabs">
+            <button type="button" class="on" data-wv="mine">내가 쓴 글</button>
+            <button type="button" data-wv="recv">받은 한마디<span class="wt-dot" id="wt-dot" hidden></span></button>
+          </div>
           <div class="wlist" id="wlist"></div>
         </div>
         <div class="poster-foot" id="wfoot"></div>
@@ -1549,6 +1563,7 @@ async function loadPersona(){
 
   // ① 헤더
   if(p.nickname) setText('p-nick', p.nickname);
+  peekReceived();   /* 1203 — 받은 한마디에 안 본 것이 있으면 「나의 글모음」에 점 */
   const av = document.getElementById('p-avatar');
   if(av){
     if(p.avatar_url){ av.innerHTML = `<img src="${p.avatar_url}" alt="프로필">`; }
@@ -1665,7 +1680,80 @@ async function loadWritings(more){
 }
 
 /* 액자가 열릴 때 부르는 문 하나 */
-function drawWritingPanel(){ loadWritings(false); }
+function drawWritingPanel(){ if(WVIEW === 'recv') loadReceived(); else loadWritings(false); }
+
+/* ══ 받은 한마디 (1203 소로) ═════════════════════════════════════
+   ⭐ 「일일이 찾아가서 체크하는 것도 넘 비효율적」 — 내 글에 달린 한마디(탐험대 소감 · 콜레주 기록)와
+     내 집에 두고 간 꽃을 한 종이에. 서버 get_my_received 가 auth.uid() 로만 긷는다.
+   ⚠ 알림은 보내지 않는다(헌장 9.2) — 안 본 것이 있으면 「나의 글모음」 단추와 갈래에 점 하나, 숫자 없음.
+     이 갈래를 열면 eg_recv_seen 이 다 읽음으로 적는다(탐험대 카드판의 점도 함께 꺼진다). */
+let WVIEW = 'mine';
+let RECV = null;
+const RSRC = {
+  mission: { label:'탐험대', hue:'#7b6a9b' },
+  csc    : { label:'콜레주', hue:'#8a6d3b' },
+  guest  : { label:'메종',   hue:'#a3766c' }
+};
+function setWView(v){
+  WVIEW = (v === 'recv') ? 'recv' : 'mine';
+  document.querySelectorAll('#wtabs [data-wv]').forEach(b => b.classList.toggle('on', b.dataset.wv === WVIEW));
+  drawWritingPanel();
+}
+function showRecvDot(on){
+  const a = document.getElementById('cm-b-writing'); if(a) a.hidden = !on;
+  const b = document.getElementById('wt-dot');       if(b) b.hidden = !on;
+}
+async function peekReceived(){
+  if(!getUser()) return;
+  try{ const r = await sbFetch('/rest/v1/rpc/eg_recv_has_new', { method:'POST', body:'{}' }); showRecvDot(r === true); }
+  catch(e){}
+}
+async function loadReceived(){
+  const box = document.getElementById('wlist');
+  if(!box) return;
+  if(!getUser()){ box.innerHTML = '<div class="wload">로그인이 필요합니다.</div>'; return; }
+  box.innerHTML = '<div class="wload">긷는 중…</div>';
+  try{
+    RECV = await sbFetch('/rest/v1/rpc/get_my_received', { method:'POST', body: JSON.stringify({ p_offset:0, p_limit:100 }) }) || [];
+  }catch(e){ box.innerHTML = '<div class="wload">불러오지 못했습니다.</div>'; return; }
+  if(WVIEW !== 'recv') return;
+  if(!RECV.length){
+    box.innerHTML = '<div class="wload">아직 받은 한마디가 없습니다.</div>';
+  }else{
+    const now = new Date().getFullYear();
+    const d = iso => { const x = new Date(iso);
+      return (x.getFullYear() === now ? '' : x.getFullYear() + '.') + String(x.getMonth()+1).padStart(2,'0') + '.' + String(x.getDate()).padStart(2,'0'); };
+    box.innerHTML = RECV.map(w => {
+      const meta = RSRC[w.src] || { label:'', hue:'#8a6d3b' };
+      const text = (w.body && String(w.body).trim()) ? String(w.body)
+                 : (w.src === 'guest' ? '꽃 한 송이를 두고 갔습니다.' : '');
+      return '<div class="witem w-work" style="--w-hue:' + meta.hue + '">'
+        +   '<div class="wtop"><span class="wtag">' + esc(meta.label) + '</span>'
+        +     '<span class="wdate">' + d(w.at) + '</span>'
+        +     (w.fresh ? '<span class="wnew">NEW</span>' : '') + '</div>'
+        +   '<div class="wmain"><div class="wline"><span class="whead">' + esc(w.who) + '</span>'
+        +     '<span class="wwhere">' + esc(w.wher || '') + '</span></div>'
+        +     '<div class="wbody"><p>' + esc(text) + '</p></div></div>'
+        + '</div>';
+    }).join('');
+  }
+  /* 넘치는 한마디에만 「이어서 읽기 →」 — 내가 쓴 글과 같은 문법(0816 딱지 ㉡) */
+  box.querySelectorAll('.witem').forEach(el => {
+    const bd = el.querySelector('.wbody');
+    if(!bd || bd.scrollHeight - bd.clientHeight <= 3) return;
+    el.classList.add('w-fold');
+    const m = document.createElement('div');
+    m.className = 'wmore-in'; m.textContent = '이어서 읽기 →';
+    (el.querySelector('.wmain') || el).appendChild(m);
+    el.onclick = () => { const on = el.classList.toggle('w-open'); m.textContent = on ? '접기 ↑' : '이어서 읽기 →'; };
+  });
+  showRecvDot(false);
+  try{ await sbFetch('/rest/v1/rpc/eg_recv_seen', { method:'POST', body:'{}' }); }catch(e){}
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#wtabs [data-wv]');
+  if(b){ e.preventDefault(); setWView(b.dataset.wv); }
+});
 
 function drawWritings(){
   const box = document.getElementById('wlist');
