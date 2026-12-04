@@ -635,6 +635,11 @@ body.eg-rec .sl-music .lm-dock{ opacity:0; pointer-events:none; }
   border:1px solid rgba(201,168,76,.55); font-family:inherit; }
 .sl-cancel{ background:transparent; color:rgba(232,221,196,.65); }
 .sl-ok{ background:#c9a84c; color:#241a12; font-weight:500; }
+/* 1205 — 내가 두고 간 꽃 · 내리기는 왼쪽 끝에 조용히(되돌릴 수 없는 단추라 눈에 띄되 앞세우지 않는다) */
+.sl-btns .mf-take{ background:transparent; color:#e6b4a0; border-color:rgba(214,130,100,.55); margin-right:auto; }
+.sl-btns .mf-take:hover{ border-color:rgba(214,130,100,.9); }
+.sl-btns .mf-take[data-sure]{ color:#f3c9b8; border-color:rgba(214,130,100,.95); }
+.sl-box .mf-note{ margin-top:8px; }
 #sl-toast{
   position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(14px);
   background:rgba(24,17,11,.96); border:1px solid rgba(201,168,76,.45); border-radius:11px;
@@ -3974,6 +3979,14 @@ const Salon = (() => {
         tk.title = '다녀간 이들 — 전체 보기';
         tk.onclick = ()=> openGuestAll();
       }
+      /* ⭐ 1205 소로 — 남의 집에서는 내가 두고 간 꽃 한 송이만 연다(문구 고치기 · 꽃 내리기).
+         남의 인사 목록은 여전히 안 열린다 — 세어지는 순간 순위가 된다(헌장 9.2).
+         mine 은 get_message_board 의 예약석(내가 이 집에 마지막으로 둔 꽃) 표시다 */
+      if (!MINE && !EDITING && traces.some(x => x.mine)){
+        tk.classList.add('can-open');
+        tk.title = '내가 두고 간 꽃 — 문구 고치기 · 꽃 내리기';
+        tk.onclick = ()=> openMyFlower();
+      }
     }
   }
 
@@ -4162,6 +4175,68 @@ const Salon = (() => {
   }
 
   function closeModal(){ const m=document.getElementById('sl-modal'); if(m) m.remove(); }
+
+  /* ══ 내가 두고 간 꽃 (1205 소로) ═══════════════════════════════════
+     남의 집 꽃 띠를 누르면 이 집에 내가 둔 꽃 한 송이(벽에 서는 가장 최근 것)만 열린다.
+     · 문구 고치기 — 50자(두고 갈 때와 같은 자) · 비우면 말 없는 꽃이 된다
+     · 꽃 내리기 — 그 꽃을 걷는다. 집주인의 「내리기」(되올릴 수 있음)와 섞이지 않게 줄을 걷고,
+       서버가 걷기 전에 사본을 남긴다(eg_events flower_withdrawn). 이미 찍힌 도장은 그대로.
+     · 이 집에 꽃을 여러 번 두었으면, 하나를 내리면 그다음 꽃이 이 자리에 온다
+     ══════════════════════════════════════════════════════════════ */
+  async function openMyFlower(){
+    closeModal();
+    const m = document.createElement('div');
+    m.id = 'sl-modal'; m.className = 'sl-modal';
+    m.innerHTML = `<div class="sl-box"><h3>내가 두고 간 꽃</h3><p class="sl-hint">꺼내는 중…</p></div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', e=>{ if (e.target === m) closeModal(); });
+    let f = null;
+    try{
+      const r = await sbFetch('/rest/v1/rpc/eg_flower_mine', { method:'POST', body: JSON.stringify({ p_room_owner: OWNER }) });
+      f = r && r.flower;
+    }catch(e){}
+    const box = m.querySelector('.sl-box');
+    if (!f){
+      box.innerHTML = `<h3>내가 두고 간 꽃</h3><p class="sl-hint">이 집에 두고 간 꽃을 찾지 못했습니다.</p>
+        <div class="sl-btns"><button class="sl-cancel" type="button">닫기</button></div>`;
+      box.querySelector('.sl-cancel').onclick = closeModal; return;
+    }
+    const when = gbWhen(f.created_at) + '에 두고 간 꽃입니다' + (f.edited_at ? ' · ' + gbWhen(f.edited_at) + '에 고침' : '') + '.';
+    box.innerHTML = `
+      <h3>내가 두고 간 꽃</h3>
+      <div class="sl-fnow"><img src="${flowerUrl(f.flower_type)}" alt="" onerror="this.style.display='none'">
+        <div><span>${esc2(when)}</span></div></div>
+      <textarea id="mf-text" rows="2" maxlength="50" placeholder="한 줄 남기기 (50자, 선택)"></textarea>
+      <p class="sl-hint mf-note">꽃을 내리면 이 집 벽에서 사라지고, 다시 올릴 수 없습니다.${f.more > 0 ? ' 이 집에 두고 간 꽃이 더 있어, 내리면 그다음 꽃이 이 자리에 옵니다.' : ''}</p>
+      <div class="sl-btns">
+        <button class="mf-take" type="button">꽃 내리기</button>
+        <button class="sl-cancel" type="button">닫기</button>
+        <button class="sl-ok" type="button">문구 고치기</button>
+      </div>`;
+    box.querySelector('#mf-text').value = f.text || '';
+    box.querySelector('.sl-cancel').onclick = closeModal;
+    box.querySelector('.sl-ok').onclick = async (ev)=>{
+      const b = ev.currentTarget; if (b.disabled) return; b.disabled = true;
+      try{
+        const r = await sbFetch('/rest/v1/rpc/eg_flower_edit', { method:'POST',
+          body: JSON.stringify({ p_room_owner: OWNER, p_text: box.querySelector('#mf-text').value }) });
+        if (!r || !r.ok) throw new Error((r && r.msg) || '고치지 못했습니다');
+        closeModal(); await refreshBoard(); toast('문구를 고쳤습니다');
+      }catch(e){ b.disabled = false; toast(e.message || '고치지 못했습니다'); }
+    };
+    const take = box.querySelector('.mf-take');
+    take.onclick = async ()=>{
+      if (!take.dataset.sure){                       /* 한 번 더 눌러야 내린다 — 되돌릴 수 없으니 */
+        take.dataset.sure = '1'; take.textContent = '한 번 더 누르면 내립니다'; return;
+      }
+      if (take.disabled) return; take.disabled = true;
+      try{
+        const r = await sbFetch('/rest/v1/rpc/eg_flower_withdraw', { method:'POST', body: JSON.stringify({ p_room_owner: OWNER }) });
+        if (!r || !r.ok) throw new Error((r && r.msg) || '내리지 못했습니다');
+        closeModal(); await refreshBoard(); toast('꽃을 내렸습니다');
+      }catch(e){ take.disabled = false; toast(e.message || '내리지 못했습니다'); }
+    };
+  }
 
   /* 내 방 — 글귀 쓰기·고치기 */
   function openWrite(){
