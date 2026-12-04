@@ -3429,7 +3429,11 @@ function setCityByCoord(lng, lat){
 async function streamPinsNear(lng, lat, opts){
   const force = !!(opts && opts.force);
   if (!force && PIN_STREAM.center && kmBetween(lat,lng,PIN_STREAM.center.lat,PIN_STREAM.center.lng) < PIN_STREAM.step) return;
-  if (PIN_STREAM.busy){ try{ await PIN_STREAM.busy; }catch(e){} }
+  /* ⭐ 1205 소로 — 로그인 직후 가끔 라탱 지구 핀이 통째로 안 뜨던 일(새로고침하면 돌아옴).
+     앞 요청이 끝나기를 둘 이상이 함께 기다리다 동시에 깨어나, 서로의 핀을 지우고(clearPins)
+     같은 이름의 핀을 두 번 세우다 오류로 멈췄다. if → while — 깨어난 뒤에도 앞사람이 있으면 다시 기다린다.
+     기다림이 끝나는 줄과 busy 를 잡는 줄 사이에 await 가 없어야 한 번에 한 사람만 나른다. */
+  while (PIN_STREAM.busy){ try{ await PIN_STREAM.busy; }catch(e){} }
   const near = { lat, lng, km: PIN_STREAM.km };
   PIN_STREAM.center = { lat, lng };
   PIN_STREAM.busy = (async ()=>{
@@ -3440,8 +3444,12 @@ async function streamPinsNear(lng, lat, opts){
        ⚠⚠ 0929 — 기다리지 않는다. 비행 중에는 타일이 늦어 이 한 줄이 15~20초 줄을 막고,
          그 뒤의 핀 요청까지 붙잡았다(타륜 → 파리 라탱 핀이 늦게 뜨던 뿌리). 핀은 이미 서 있고 높이만 나중에 맞춘다. */
     clampSpotsToSurface().catch(()=>{});
+    /* ⭐ 1205 — terra 핀(도서관 · 미술관 · 음악관 · 구장 …)도 이 자리 반경 것만 함께 앉힌다 (블록 8 창구) */
+    try{ if (typeof window.egClampTerraPinsNear === "function") window.egClampTerraPinsNear(lng, lat).catch(()=>{}); }catch(e){}
   })();
-  try{ await PIN_STREAM.busy; } finally { PIN_STREAM.busy = null; }
+  /* ⭐ 1205 — 내 일이 끝났을 때 busy 가 아직 내 것일 때만 비운다(뒤사람 것을 지우지 않게) */
+  const job = PIN_STREAM.busy;
+  try{ await job; } finally { if (PIN_STREAM.busy === job) PIN_STREAM.busy = null; }
 }
 function attachPinStreaming(){
   let t=null;
@@ -3552,6 +3560,8 @@ async function loadMaisons(city, nearQ){
        ⚠ glow 가 없으면(옛 판 RPC) 1 — 폴백은 기본값 */
     const glowRaw = Number(res_[0] && res_[0].glow);
     const glow = (mine || !lived || !isFinite(glowRaw)) ? 1 : Math.max(.35, Math.min(1, glowRaw));
+    /* ⭐ 1205 — 같은 이름의 핀이 이미 서 있으면 건너뛴다. 예전엔 여기서 오류가 나 나머지 집 핀이 통째로 멈췄다 */
+    if (viewer.entities.getById("maison-"+b.city+"-"+b.bno)) return;
     const ent = viewer.entities.add({
       id:"maison-"+b.city+"-"+b.bno,
       position: Cesium.Cartesian3.fromDegrees(b.lng, b.lat),
@@ -6599,6 +6609,12 @@ function arriveHome(home, matchFn, opts){
     duration: 3.0,
     complete: async ()=>{
       try{ await pins; }catch(e){}
+      /* ⭐ 1205 소로 — 내려앉았는데 집 핀이 하나도 없으면(받기 실패 · 순간 끊김) 한 번 더 받는다.
+         새로고침해야 핀이 돌아오던 일의 보험 */
+      if (!viewer.entities.values.some(e => e._maison && !e._maisonTag)){
+        console.warn("[EG] 도착했는데 집 핀이 없음 — 한 번 더 받는다");
+        try{ await streamPinsNear(lng, lat, { force:true }); }catch(e){}
+      }
       const ent = viewer.entities.values.find(e => e._maison && !e._maisonTag && matchFn(e));
       if (ent){ showMaisons = true; applyLayerVisibility(); if (!(opts && opts.noPanel)) openMaison(ent._maison); }
       const H = await clampPoint(lng, lat);   // 도착 후 재clamp → 정확한 지붕 높이
@@ -7292,8 +7308,9 @@ function addTerraPin(p){
     const dd = range(p.kind === "constellatio" ? PIN_RANGE.observatory : PIN_RANGE.terra);
     const ent = viewer.entities.add({
       id:"terra-"+p.code,
-      /* 기본 고도 60m — 표면 고정 실패해도 파리 지반 밑에 묻히지 않게 */
-      position: Cesium.Cartesian3.fromDegrees(p.lng, p.lat, 60),
+      /* 기본 고도 60m — 표면 고정 실패해도 파리 지반 밑에 묻히지 않게
+         ⭐ 1205 — 전에 잰 높이가 브라우저에 있으면 처음부터 그 높이에 선다 */
+      position: Cesium.Cartesian3.fromDegrees(p.lng, p.lat, (terraHGet(p.code) != null ? terraHGet(p.code) : 60)),
       point:{ pixelSize:9, color:Cesium.Color.fromCssColorString(p.color||"#c62828"),
         outlineColor:Cesium.Color.fromCssColorString("#05070f"), outlineWidth:2,
         distanceDisplayCondition: dd,
@@ -7316,6 +7333,7 @@ function addTerraPin(p){
     });
     ent._terra = p;
     ent._basePx = 9;
+    if (p._h == null && terraHGet(p.code) != null) p._h = terraHGet(p.code);   /* 1205 — 궤도 중심도 전에 잰 높이로 */
   }catch(e){ console.warn("terra 핀 개별 실패:", p && p.code, e); }
 }
 
@@ -7346,33 +7364,58 @@ async function loadTerraPins(){
     obsOnDuty = duty ? duty.code : null;
     rows = rows.filter(p => p.kind !== "constellatio" || (duty && p.code === duty.code));
     for (const p of rows) addTerraPin(p);
-    clampTerraPins();   /* 실사 타일 지붕 높이에 앉힘 — 어긋남 방지 */
-    setTimeout(clampTerraPins, 9000);   /* 타일 예열 후 2차 고정 — 초탄 실패 보험 */
+    /* ⭐ 1205 — 전 세계 핀을 한꺼번에 재지 않는다. 카메라가 이미 어딘가 내려앉아 있으면 그 반경 것만.
+       나머지는 카메라가 그 자리에 갈 때(streamPinsNear) · 그 핀으로 날아갈 때(flyToPark) 잰다. */
+    clampTerraPins();
+    setTimeout(clampTerraPins, 9000);   /* 타일 예열 후 2차 — 그때 카메라가 있는 반경만 · 이미 앉은 핀은 건너뜀 */
     /* 지구가 도는 만큼 당번도 옮겨간다. 10분마다 한 번 살핀다 */
     if (obsTimer) clearInterval(obsTimer);
     obsTimer = setInterval(refreshObservatory, 600000);
   }catch(e){ console.warn("terra 핀 로딩 실패:", e); }
 }
 
-/* 구장 핀을 타일 표면 높이로 재고정 (maison clampSpotsToSurface 계보) */
-async function clampTerraPins(){
+/* 구장 핀을 타일 표면 높이로 재고정 (maison clampSpotsToSurface 계보)
+   ⭐ 1205 소로 — 생트 준비에브 핀이 팡테옹 앞을 떠돌다 한참 뒤에 제자리에 붙던 일.
+   예전엔 전 세계 핀 39개를 정해진 순서로 하나씩, 앞의 것이 끝나기를 기다리며 쟀다. 핀마다 그 도시의
+   최상세 타일을 받아야 해서 열 번째인 라탱 핀은 차례가 늦었다. 그사이 핀은 기본 60m — 라탱 지면보다
+   40~50m 아래(땅속)에 서 있었고, 건물에 안 가려지는 설정이라 땅속 점이 궤도 카메라를 따라 미끄러져 보였다.
+   이제 ① 카메라가 내려앉은 자리 반경(TERRA_CLAMP_KM) 안 핀만 ② 한 번에 묶어 잰다.
+   ③ 잰 높이는 브라우저에 적어 두어(TERRA_H_KEY) 다음 방문엔 처음부터 그 높이에 선다. */
+const TERRA_CLAMP_KM = 25;
+const TERRA_H_KEY = "eg_terra_pin_h";
+function terraHGet(code){
+  try{ const m = JSON.parse(localStorage.getItem(TERRA_H_KEY) || "{}"); const h = Number(m[code]); return (m[code] != null && isFinite(h)) ? h : null; }catch(e){ return null; }
+}
+function terraHSet(code, h){
+  try{ const m = JSON.parse(localStorage.getItem(TERRA_H_KEY) || "{}"); m[code] = Math.round(h * 10) / 10; localStorage.setItem(TERRA_H_KEY, JSON.stringify(m)); }catch(e){}
+}
+async function clampTerraPinsNear(lng, lat){
   try{
-    if (!viewer.scene.clampToHeightMostDetailed) return;
-    for (const code in terraPins){
-      const p = terraPins[code];
-      const ent = viewer.entities.getById("terra-"+code);
-      if (!ent) continue;
-      const arr = await viewer.scene.clampToHeightMostDetailed([Cesium.Cartesian3.fromDegrees(p.lng, p.lat)]);
-      const c = arr && arr[0];
-      if (Cesium.defined(c)){
-        const h = Cesium.Cartographic.fromCartesian(c).height;
-        if (isFinite(h) && h > -50 && h < 1000){   /* 비정상 표본 방어 — 실패 시 기본 60m 유지 */
-          ent.position = Cesium.Cartesian3.fromDegrees(p.lng, p.lat, h);
-          p._h = h;
-        }
-      }
-    }
+    if (!viewer.scene.clampToHeightMostDetailed || lng == null || lat == null) return;
+    const list = Object.keys(terraPins).map(k => terraPins[k]).filter(p =>
+      p && p.lng != null && p.lat != null && !p._clamped && viewer.entities.getById("terra-" + p.code)
+      && kmBetween(Number(p.lat), Number(p.lng), lat, lng) <= TERRA_CLAMP_KM);
+    if (!list.length) return;
+    const arr = await viewer.scene.clampToHeightMostDetailed(list.map(p => Cesium.Cartesian3.fromDegrees(Number(p.lng), Number(p.lat))));
+    list.forEach((p, i) => {
+      const c = arr && arr[i];
+      if (!Cesium.defined(c)) return;            /* 못 쟀으면 다음에 그 자리에 올 때 다시 */
+      const h = Cesium.Cartographic.fromCartesian(c).height;
+      if (!(isFinite(h) && h > -50 && h < 1000)) return;   /* 비정상 표본 방어 */
+      const ent = viewer.entities.getById("terra-" + p.code);
+      if (ent) ent.position = Cesium.Cartesian3.fromDegrees(Number(p.lng), Number(p.lat), h);
+      p._h = h; p._clamped = true; terraHSet(p.code, h);
+    });
   }catch(e){ console.warn("terra 핀 표면 고정 실패:", e); }
+}
+/* 옛 이름을 부르는 곳(핀 로딩 · 천문대 교대) — 지금 카메라가 있는 자리 반경만 */
+function clampTerraPins(){
+  try{
+    const cam = viewer.camera.positionCartographic;
+    if (!cam || cam.height > PIN_STREAM.ceil) return Promise.resolve();   /* 우주 · 대륙 높이면 잴 것이 없다 */
+    const c = PIN_STREAM.center || { lng: Cesium.Math.toDegrees(cam.longitude), lat: Cesium.Math.toDegrees(cam.latitude) };
+    return clampTerraPinsNear(c.lng, c.lat);
+  }catch(e){ return Promise.resolve(); }
 }
 
 /* ── 카메라 사슬 해방 ── */
@@ -10039,6 +10082,7 @@ window.EG_OBS_DUTY   = ()=> obsOnDuty;
 window.EG_OBS_SET    = (code)=>{ OBS_FORCE = code || ""; refreshObservatory(); };   /* 1020 — 촬영 당번 (순회 목록이 부른다) */
 window.obsLocalLabel = obsLocalLabel;
 window.flyToPark     = flyToPark;
+window.egClampTerraPinsNear = clampTerraPinsNear;   /* ⭐ 1205 — streamPinsNear(블록 A)가 부른다 */
 /* ⚠⚠ 0807 — 「한 건물 한 핀」(0806)이 이 창구가 없어 도시·인물 이동을 통째로 죽였다.
    twinPlaceIds(블록 A · 2004행)가 terraPins를 찾다 ReferenceError를 냈고,
    loadCityMarkers가 그 자리에서 끊겨 jumpToCity·jumpToStarPlace가 조용히 멎었다.
