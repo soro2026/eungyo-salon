@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EG유니버스 — 귀환 선물 고르기</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /* ══ 1204 소로 — 귀환 선물 고르는 판 (파이스)
+       포토카드 35종 가운데 10 · 명화 엽서 20종 가운데 5 · 받으실 곳 → eg_gift_save
+       명단은 DB 한 곳(eg_settings return_gift_catalog) · 그림은 stars.framed_url · heritage_items 그대로
+       초상이 아직 없는 분(세르반테스 · 러셀 · 비트겐슈타인)과 「타히티의 여인들」은 자리만 — 그림이 들어오면 저절로 찬다
+       옷은 board.html(승선)과 같은 피 — 먹색 밤 · 종이 · 노란 화살표 ══ */
+  :root{
+    --night:#0b0907;  --night-2:#16120d;
+    --paper:#f4efe6;  --paper-2:#ebe4d7;  --field:#fbf8f2;
+    --ink:#1d1812;    --ink-soft:#3a332b; --ink-dim:#655b50;
+    --line:#cbbfac;   --line-strong:#9c8e79;
+    --arrow:#f2c94c;  --arrow-deep:#e0b432;
+    --ok:#3d6634;     --warn:#a8441c;
+    --serif:'Noto Serif KR', 'Nanum Myeongjo', serif;
+    --sans:'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ background:var(--night); }
+  body{
+    font-family:var(--sans); color:var(--ink); background:var(--night);
+    min-height:100dvh; display:flex; justify-content:center; align-items:flex-start;
+    padding:clamp(28px, 6vh, 64px) 16px 56px;
+    -webkit-font-smoothing:antialiased; word-break:keep-all;
+  }
+  .stage{ width:100%; max-width:900px; margin:auto 0; }
+  .crest{ display:flex; align-items:center; gap:14px; margin:0 4px 22px; color:var(--paper); }
+  .crest svg{ width:46px; height:26px; flex:0 0 auto; }
+  .crest .name{ font-family:var(--serif); font-weight:500; font-size:1.06rem; letter-spacing:.02em; }
+  .sheet{ background:var(--paper); border-radius:6px; padding:clamp(28px, 5vw, 46px) clamp(18px, 5vw, 44px) clamp(30px, 5vw, 40px); }
+
+  h1{ font-family:var(--serif); font-weight:600; font-size:clamp(1.5rem, 4.6vw, 1.86rem); line-height:1.42; color:var(--ink); letter-spacing:-.01em; text-wrap:balance; }
+  .lede{ margin-top:12px; font-size:1.02rem; line-height:1.7; color:var(--ink-soft); text-wrap:pretty; }
+  .sec{ margin-top:38px; }
+  .sec-head{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .sec-head h2{ font-family:var(--serif); font-weight:600; font-size:1.24rem; color:var(--ink); }
+  .sec-head .sub{ font-size:.95rem; color:var(--ink-dim); }
+  .sec-head .count{ margin-left:auto; font-size:.95rem; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+  .sec-head .count b{ font-size:1.18rem; color:var(--ink); }
+  .full-note{ margin:-6px 0 12px; font-size:.9rem; color:var(--warn); font-weight:500; }
+  .full-note[hidden]{ display:none; }
+
+  /* 고르는 칸 */
+  .grid{ display:grid; gap:14px; }
+  .grid.cards{ grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); }
+  .grid.posts{ grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); }
+  .tile{ position:relative; }
+  .tile .pick{ display:flex; flex-direction:column; width:100%; padding:0; border:1px solid var(--line); border-radius:6px;
+    background:var(--field); cursor:pointer; text-align:left; font:inherit; color:inherit; overflow:hidden;
+    transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+  .tile .pick:hover{ border-color:var(--line-strong); }
+  .tile .pick:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(242,201,76,.7); }
+  .tile .pick[aria-pressed="true"]{ border-color:var(--ink); box-shadow:0 0 0 3px var(--arrow); }
+  .pic{ display:flex; align-items:center; justify-content:center; background:var(--paper-2); }
+  .cards .pic{ aspect-ratio:3 / 4; }
+  .posts .pic{ aspect-ratio:4 / 3; }
+  .pic img{ width:100%; height:100%; object-fit:contain; display:block; }
+  .blank{ padding:12px; text-align:center; font-size:.88rem; line-height:1.5; color:var(--ink-dim); letter-spacing:.02em; }
+  .cap{ display:block; padding:9px 10px 10px; }
+  .cap b{ display:block; font-weight:600; font-size:.95rem; line-height:1.4; color:var(--ink); }
+  .cap span{ display:block; margin-top:2px; font-size:.84rem; line-height:1.45; color:var(--ink-dim); }
+  .chk{ position:absolute; top:8px; right:8px; width:28px; height:28px; border-radius:50%; background:var(--arrow); border:2px solid var(--ink);
+    display:none; align-items:center; justify-content:center; pointer-events:none; }
+  .chk svg{ width:14px; height:14px; }
+  .tile.on .chk{ display:flex; }
+  .zoom{ position:absolute; top:8px; left:8px; width:30px; height:30px; border-radius:50%; border:1px solid rgba(29,24,18,.25);
+    background:rgba(251,248,242,.88); color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .zoom:hover{ background:var(--paper); border-color:var(--ink); }
+  .zoom:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(242,201,76,.7); }
+  .zoom svg{ width:15px; height:15px; }
+
+  /* 받으실 곳 */
+  .field{ margin:0 0 20px; }
+  .field > label{ display:block; font-size:.95rem; font-weight:600; color:var(--ink); margin-bottom:8px; }
+  .field input{ width:100%; height:50px; padding:0 14px; background:var(--field); border:1px solid var(--line); border-radius:4px;
+    font-family:var(--sans); font-size:1rem; color:var(--ink); transition:border-color .15s ease, box-shadow .15s ease; }
+  .field input::placeholder{ color:#9a8f81; }
+  .field input:hover{ border-color:var(--line-strong); }
+  .field input:focus{ outline:none; border-color:var(--ink); box-shadow:0 0 0 3px rgba(242,201,76,.6); }
+  .two{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:14px; }
+  .zip-row{ display:flex; gap:10px; }
+  .zip-row input{ flex:1 1 auto; }
+  .zip-row button{ flex:0 0 auto; height:50px; padding:0 18px; border:1px solid var(--ink); border-radius:4px; background:var(--paper);
+    font-family:var(--sans); font-size:.98rem; font-weight:600; color:var(--ink); cursor:pointer; }
+  .zip-row button:hover{ background:var(--paper-2); }
+  .desc{ margin:-4px 0 18px; font-size:.92rem; line-height:1.6; color:var(--ink-dim); }
+  @media (max-width:560px){ .two{ grid-template-columns:minmax(0, 1fr); gap:0; } }
+
+  /* 아래 띠 — 늘 보이는 셈과 저장 */
+  .tally{ position:sticky; bottom:0; z-index:5; margin:34px calc(-1 * clamp(18px, 5vw, 44px)) calc(-1 * clamp(30px, 5vw, 40px));
+    padding:14px clamp(18px, 5vw, 44px) 16px; background:var(--paper); border-top:1px solid var(--line); border-radius:0 0 6px 6px;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .tally .sum{ font-size:.98rem; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+  .tally .sum b{ color:var(--ink); }
+  .tally .enter{ margin:0 0 0 auto; width:auto; padding:0 30px; }
+  .form-msg{ flex:1 0 100%; min-height:1.2em; font-size:.95rem; font-weight:500; line-height:1.55; color:var(--warn); }
+  .form-msg.ok{ color:var(--ok); }
+
+  .enter{ display:block; width:100%; height:54px; margin-top:12px; cursor:pointer; background:var(--arrow); border:none; border-radius:4px;
+    color:var(--night); font-family:var(--sans); font-size:1.06rem; font-weight:700; letter-spacing:.01em; transition:background .15s ease; text-align:center; text-decoration:none; line-height:54px; }
+  .enter:hover{ background:var(--arrow-deep); }
+  .enter:focus-visible{ outline:none; box-shadow:0 0 0 3px var(--paper), 0 0 0 5px var(--night); }
+  .ghost{ display:block; width:100%; height:50px; margin-top:12px; line-height:48px; text-align:center; cursor:pointer; background:transparent;
+    border:1px solid var(--line-strong); border-radius:4px; font-family:var(--sans); font-size:1rem; font-weight:600; color:var(--ink); text-decoration:none; }
+  .ghost:hover{ background:var(--paper-2); }
+
+  /* 상태 화면 */
+  .screen{ display:none; }
+  .screen.on{ display:block; }
+  .center{ text-align:center; }
+  .center-note{ margin-top:14px; text-align:center; font-size:1rem; line-height:1.75; color:var(--ink-soft); }
+  .narrow{ max-width:440px; margin-left:auto; margin-right:auto; }
+  .spinner{ width:26px; height:26px; margin:26px auto 4px; border:2px solid var(--line); border-top-color:var(--ink); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* 고르신 선물 */
+  .got{ margin-top:30px; }
+  .got h2{ font-family:var(--serif); font-weight:600; font-size:1.12rem; margin:26px 0 12px; }
+  .got .grid.cards{ grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:10px; }
+  .got .grid.posts{ grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:10px; }
+  .got .tile .pick{ cursor:default; }
+  .got .tile .pick:hover{ border-color:var(--line); }
+  .addr-box{ padding:14px 16px; background:var(--paper-2); border-radius:4px; font-size:.98rem; line-height:1.7; color:var(--ink-soft); }
+  .addr-box b{ color:var(--ink); }
+
+  /* 크게 보기 */
+  .lb{ position:fixed; inset:0; z-index:60; background:rgba(11,9,7,.88); display:none; align-items:center; justify-content:center; padding:24px; cursor:zoom-out; }
+  .lb.on{ display:flex; }
+  .lb figure{ max-width:min(920px, 100%); max-height:100%; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .lb img{ max-width:100%; max-height:calc(100dvh - 120px); object-fit:contain; }
+  .lb figcaption{ color:var(--paper); font-family:var(--serif); font-size:1.02rem; text-align:center; line-height:1.55; }
+
+  .x-close{ position:fixed; top:14px; right:14px; z-index:50; width:44px; height:44px; border-radius:50%;
+    border:1px solid rgba(244,239,230,.35); background:rgba(11,9,7,.72); color:var(--paper); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+  .x-close:hover{ background:var(--paper); color:var(--ink); }
+  .x-close:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(242,201,76,.7); }
+  .x-close svg{ width:18px; height:18px; }
+</style>
+</head>
+<body>
+<button class="x-close" id="x-close" type="button" aria-label="닫고 EG유니버스로 돌아가기" title="닫기"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<div class="stage">
+
+  <div class="crest">
+    <svg viewBox="0 0 46 26" aria-hidden="true"><path d="M2 13.5 C 12 12.2, 24 12.8, 33 13.1" fill="none" stroke="#f2c94c" stroke-width="5" stroke-linecap="round"/><path d="M27 4.5 L 41.5 13.2 L 27.5 22" fill="none" stroke="#f2c94c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="name">EG유니버스 탐험대 · 폴라리스호</span>
+  </div>
+
+  <main class="sheet">
+
+  <section id="s-load" class="screen on center">
+    <h1 id="load-title">귀환 선물을 꺼내고 있습니다</h1>
+    <div class="spinner"></div>
+  </section>
+
+  <section id="s-login" class="screen center narrow">
+    <h1>먼저 EG유니버스에<br>들어와 주십시오</h1>
+    <p class="center-note">귀환 선물은 로그인하신 뒤에 고르실 수 있습니다.</p>
+    <a class="enter" href="index.html" style="margin-top:26px">로그인하기</a>
+  </section>
+
+  <section id="s-notcrew" class="screen center narrow">
+    <h1>폴라리스호 대원께<br>드리는 선물입니다</h1>
+    <p class="center-note">귀환 선물은 EG유니버스 탐험대 대원으로 항해를 마치신 분께 보내 드립니다.</p>
+    <a class="ghost" href="terra.html" style="margin-top:26px">EG유니버스로 돌아가기</a>
+  </section>
+
+  <section id="s-wait" class="screen center narrow">
+    <h1 id="wait-title">마지막 카드를 마치시면<br>이 화면이 열립니다</h1>
+    <p class="center-note" id="wait-note">탐험대 미션의 마지막 카드 「귀환」을 마치시면, 이 화면에서 포토카드와 명화 엽서를 고르실 수 있습니다.</p>
+    <a class="ghost" href="terra.html" style="margin-top:26px">EG유니버스로 돌아가기</a>
+  </section>
+
+  <!-- 고르는 판 -->
+  <section id="s-pick" class="screen">
+    <h1>귀환 선물 고르기</h1>
+    <p class="lede" id="pick-lede">포토카드와 명화 엽서를 직접 골라 주세요. 고르신 카드와 엽서는 받으실 곳으로 보내 드립니다.</p>
+
+    <div class="sec">
+      <div class="sec-head">
+        <h2>포토카드</h2>
+        <span class="sub" id="cards-sub"></span>
+        <span class="count"><b id="cards-n">0</b> / <span id="cards-max">10</span></span>
+      </div>
+      <p class="full-note" id="cards-full" hidden></p>
+      <div class="grid cards" id="cards"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <h2>명화 엽서</h2>
+        <span class="sub" id="posts-sub"></span>
+        <span class="count"><b id="posts-n">0</b> / <span id="posts-max">5</span></span>
+      </div>
+      <p class="full-note" id="posts-full" hidden></p>
+      <div class="grid posts" id="posts"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><h2>받으실 곳</h2></div>
+      <p class="desc">적어 주신 이름과 연락처, 주소는 귀환 선물을 보내 드리는 데에만 씁니다.</p>
+      <div class="two">
+        <div class="field"><label for="f-name">받으실 분</label><input id="f-name" type="text" maxlength="40" autocomplete="name" placeholder="홍길동"></div>
+        <div class="field"><label for="f-phone">연락처</label><input id="f-phone" type="tel" maxlength="16" autocomplete="tel" inputmode="tel" placeholder="010-0000-0000"></div>
+      </div>
+      <div class="field">
+        <label for="f-zip">우편번호</label>
+        <div class="zip-row"><input id="f-zip" type="text" maxlength="10" inputmode="numeric" autocomplete="postal-code" placeholder="37500"><button type="button" id="f-find">주소 찾기</button></div>
+      </div>
+      <div class="field"><label for="f-addr1">주소</label><input id="f-addr1" type="text" maxlength="200" autocomplete="address-line1" placeholder="경상북도 포항시 북구 흥해읍 …"></div>
+      <div class="field"><label for="f-addr2">상세 주소</label><input id="f-addr2" type="text" maxlength="200" autocomplete="address-line2" placeholder="동 · 호수"></div>
+    </div>
+
+    <div class="tally">
+      <span class="sum">포토카드 <b id="t-cards">0</b> / <span id="t-cards-max">10</span> · 엽서 <b id="t-posts">0</b> / <span id="t-posts-max">5</span></span>
+      <button type="button" class="enter" id="save">저장하기</button>
+      <p class="form-msg" id="msg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- 고르신 선물 -->
+  <section id="s-done" class="screen">
+    <h1 class="center">귀환 선물을 골라 두셨습니다</h1>
+    <p class="center-note" id="done-note">고르신 카드와 엽서는 받으실 곳으로 보내 드립니다. 보내 드리기 전까지는 언제든 다시 고르실 수 있습니다.</p>
+    <div class="got">
+      <h2>포토카드</h2>
+      <div class="grid cards" id="got-cards"></div>
+      <h2>명화 엽서</h2>
+      <div class="grid posts" id="got-posts"></div>
+      <h2>받으실 곳</h2>
+      <div class="addr-box" id="got-addr"></div>
+    </div>
+    <div class="narrow" style="margin-top:28px">
+      <button type="button" class="enter" id="again">다시 고르기</button>
+      <a class="ghost" href="terra.html">EG유니버스로 돌아가기</a>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="크게 보기"><figure><img id="lb-img" alt=""><figcaption id="lb-cap"></figcaption></figure></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  "use strict";
+  const SUPABASE_URL = 'https://cyhlotwdisjvoxvfkpnd.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth:{ storageKey:'eungyo-auth', persistSession:true, autoRefreshToken:true }
+  });
+  const $ = id => document.getElementById(id);
+  const CHECK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.4 L5.6 10.3 L11.5 3.8" fill="none" stroke="#1d1812" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ZOOM = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  let B = null;
+  const PICK = { cards:new Set(), posts:new Set() };
+
+  function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); $(id).classList.add('on'); window.scrollTo(0, 0); }
+  function yrs(b, d){
+    if(b == null) return '';
+    if(b < 0 && d < 0) return '기원전 ' + (-b) + ' – ' + (-d);
+    if(b < 0) return '기원전 ' + (-b) + ' – ' + d;
+    return b + ' – ' + (d == null ? '' : d);
+  }
+  function phoneFmt(p){
+    const s = String(p || '').replace(/\D/g, '');
+    if(s.length === 11) return s.slice(0, 3) + '-' + s.slice(3, 7) + '-' + s.slice(7);
+    if(s.length === 10) return s.startsWith('02') ? s.slice(0, 2) + '-' + s.slice(2, 6) + '-' + s.slice(6) : s.slice(0, 3) + '-' + s.slice(3, 6) + '-' + s.slice(6);
+    if(s.length === 9) return s.slice(0, 2) + '-' + s.slice(2, 5) + '-' + s.slice(5);
+    return s;
+  }
+
+  /* 칸 하나 — 그림이 없으면 자리만(이름) */
+  function tile(kind, it, interactive){
+    const isCard = kind === 'cards';
+    const title = isCard ? it.name : '「' + it.name + '」';
+    const sub = isCard ? yrs(it.birth, it.death) : (it.artist || '') + (it.period ? ' · ' + it.period : '');
+    const w = document.createElement('div'); w.className = 'tile';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick';
+    const pic = document.createElement('span'); pic.className = 'pic';
+    if(it.img){
+      const im = document.createElement('img'); im.loading = 'lazy'; im.decoding = 'async'; im.alt = title; im.src = it.img;
+      im.addEventListener('error', () => { pic.textContent = ''; const bl = document.createElement('span'); bl.className = 'blank'; bl.textContent = isCard ? '초상 준비 중' : '그림 준비 중'; pic.appendChild(bl); });
+      pic.appendChild(im);
+    } else {
+      const bl = document.createElement('span'); bl.className = 'blank'; bl.textContent = isCard ? '초상 준비 중' : '그림 준비 중'; pic.appendChild(bl);
+    }
+    const cap = document.createElement('span'); cap.className = 'cap';
+    const t = document.createElement('b'); t.textContent = title;
+    const s = document.createElement('span'); s.textContent = sub;
+    cap.appendChild(t); cap.appendChild(s);
+    b.appendChild(pic); b.appendChild(cap); w.appendChild(b);
+    const ck = document.createElement('span'); ck.className = 'chk'; ck.innerHTML = CHECK; w.appendChild(ck);
+    if(it.img){
+      const z = document.createElement('button'); z.type = 'button'; z.className = 'zoom'; z.innerHTML = ZOOM;
+      z.setAttribute('aria-label', title + ' 크게 보기');
+      z.addEventListener('click', e => { e.stopPropagation(); zoom(it.img, title + (sub ? ' · ' + sub : '')); });
+      w.appendChild(z);
+    }
+    const key = String(it.id);
+    if(interactive){
+      const on = PICK[kind].has(key);
+      w.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.addEventListener('click', () => toggle(kind, key, w, b));
+    } else {
+      w.classList.add('on'); b.tabIndex = -1; b.setAttribute('aria-disabled', 'true');
+    }
+    return w;
+  }
+  function toggle(kind, key, w, b){
+    const set = PICK[kind], max = kind === 'cards' ? B.pick_cards : B.pick_postcards;
+    const full = $(kind + '-full');
+    if(set.has(key)){ set.delete(key); }
+    else {
+      if(set.size >= max){
+        full.textContent = (kind === 'cards' ? '포토카드 ' : '엽서 ') + max + '장을 모두 고르셨습니다. 바꾸시려면 고른 ' + (kind === 'cards' ? '카드' : '엽서') + '를 한 번 더 눌러 빼 주세요.';
+        full.hidden = false; return;
+      }
+      set.add(key);
+    }
+    full.hidden = true;
+    const on = set.has(key); w.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    tally();
+  }
+  function tally(){
+    $('cards-n').textContent = $('t-cards').textContent = PICK.cards.size;
+    $('posts-n').textContent = $('t-posts').textContent = PICK.posts.size;
+    $('msg').textContent = ''; $('msg').classList.remove('ok');
+  }
+
+  function paintPick(){
+    const nc = B.pick_cards, np = B.pick_postcards;
+    $('pick-lede').textContent = '포토카드 ' + B.cards.length + '종 가운데 ' + nc + '장, 명화 엽서 ' + B.postcards.length + '종 가운데 ' + np + '장을 직접 골라 주세요. 고르신 카드와 엽서는 받으실 곳으로 보내 드립니다.';
+    $('cards-sub').textContent = nc + '장을 골라 주십시오';
+    $('posts-sub').textContent = np + '장을 골라 주십시오';
+    $('cards-max').textContent = $('t-cards-max').textContent = nc;
+    $('posts-max').textContent = $('t-posts-max').textContent = np;
+    const gc = $('cards'), gp = $('posts'); gc.textContent = ''; gp.textContent = '';
+    B.cards.forEach(it => gc.appendChild(tile('cards', it, true)));
+    B.postcards.forEach(it => gp.appendChild(tile('posts', it, true)));
+    $('cards-full').hidden = true; $('posts-full').hidden = true;
+    tally();
+  }
+  function fillForm(m){
+    $('f-name').value = (m && m.recipient) || '';
+    $('f-phone').value = m && m.phone ? phoneFmt(m.phone) : '';
+    $('f-zip').value = (m && m.zip) || '';
+    $('f-addr1').value = (m && m.addr1) || '';
+    $('f-addr2').value = (m && m.addr2) || '';
+  }
+  function paintDone(){
+    const m = B.mine;
+    const byC = new Map(B.cards.map(x => [String(x.id), x])), byP = new Map(B.postcards.map(x => [String(x.id), x]));
+    const gc = $('got-cards'), gp = $('got-posts'); gc.textContent = ''; gp.textContent = '';
+    (m.cards || []).forEach(id => { const it = byC.get(String(id)); if(it) gc.appendChild(tile('cards', it, false)); });
+    (m.postcards || []).forEach(id => { const it = byP.get(String(id)); if(it) gp.appendChild(tile('posts', it, false)); });
+    const a = $('got-addr'); a.textContent = '';
+    const l1 = document.createElement('div'); const nb = document.createElement('b'); nb.textContent = m.recipient; l1.appendChild(nb); l1.appendChild(document.createTextNode(' · ' + phoneFmt(m.phone)));
+    const l2 = document.createElement('div'); l2.textContent = (m.zip ? '(' + m.zip + ') ' : '') + m.addr1 + (m.addr2 ? ' ' + m.addr2 : '');
+    a.appendChild(l1); a.appendChild(l2);
+    $('again').hidden = !!B.closed;
+    $('done-note').textContent = B.closed
+      ? '고르신 카드와 엽서를 보내 드리는 중입니다. 이제는 바꾸실 수 없습니다.'
+      : '고르신 카드와 엽서는 받으실 곳으로 보내 드립니다. 보내 드리기 전까지는 언제든 다시 고르실 수 있습니다.';
+  }
+  function startPick(){
+    const m = B.mine;
+    PICK.cards = new Set(m ? (m.cards || []).map(String) : []);
+    PICK.posts = new Set(m ? (m.postcards || []).map(String) : []);
+    paintPick(); fillForm(m); show('s-pick');
+  }
+
+  /* 저장 */
+  async function save(){
+    const msg = $('msg'); msg.classList.remove('ok');
+    const nc = B.pick_cards, np = B.pick_postcards;
+    if(PICK.cards.size !== nc){ msg.textContent = '포토카드를 ' + nc + '장 골라 주십시오. 지금 ' + PICK.cards.size + '장입니다.'; return; }
+    if(PICK.posts.size !== np){ msg.textContent = '명화 엽서를 ' + np + '장 골라 주십시오. 지금 ' + PICK.posts.size + '장입니다.'; return; }
+    const name = $('f-name').value.trim(), phone = $('f-phone').value.trim(), addr1 = $('f-addr1').value.trim();
+    if(!name){ msg.textContent = '받으실 분의 이름을 적어 주십시오.'; $('f-name').focus(); return; }
+    const pd = phone.replace(/\D/g, '');
+    if(pd.length < 9 || pd.length > 11){ msg.textContent = '연락처를 숫자로 적어 주십시오.'; $('f-phone').focus(); return; }
+    if(!addr1){ msg.textContent = '받으실 주소를 적어 주십시오.'; $('f-addr1').focus(); return; }
+    const order = (kind, list) => list.map(x => String(x.id)).filter(id => PICK[kind].has(id));
+    const btn = $('save'); btn.textContent = '저장하는 중…';
+    const { data, error } = await sb.rpc('eg_gift_save', {
+      p_cards: order('cards', B.cards).map(Number), p_postcards: order('posts', B.postcards),
+      p_recipient: name, p_phone: phone, p_zip: $('f-zip').value.trim(), p_addr1: addr1, p_addr2: $('f-addr2').value.trim()
+    });
+    btn.textContent = '저장하기';
+    if(error || !data || !data.ok){ msg.textContent = (data && data.msg) || '저장하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'; return; }
+    await load(true);
+  }
+
+  /* 주소 찾기 — 우편번호 서비스(카카오). 열리지 않으면 손으로 적으시면 된다 */
+  let postcodeLoading = null;
+  function loadPostcode(){
+    if(window.daum && window.daum.Postcode) return Promise.resolve();
+    if(postcodeLoading) return postcodeLoading;
+    postcodeLoading = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+      s.onload = () => ok(); s.onerror = () => { postcodeLoading = null; no(); };
+      document.head.appendChild(s);
+    });
+    return postcodeLoading;
+  }
+  $('f-find').addEventListener('click', async () => {
+    try{
+      await loadPostcode();
+      new window.daum.Postcode({ oncomplete: d => {
+        $('f-zip').value = d.zonecode || '';
+        $('f-addr1').value = d.roadAddress || d.jibunAddress || d.address || '';
+        $('f-addr2').focus();
+      }}).open();
+    }catch(e){
+      $('msg').textContent = '주소 찾기 창이 열리지 않았습니다. 주소를 직접 적어 주십시오.';
+    }
+  });
+
+  /* 크게 보기 */
+  function zoom(src, cap){ $('lb-img').src = src; $('lb-img').alt = cap; $('lb-cap').textContent = cap; $('lb').classList.add('on'); }
+  $('lb').addEventListener('click', () => { $('lb').classList.remove('on'); $('lb-img').removeAttribute('src'); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('lb').classList.contains('on')) $('lb').click(); });
+
+  $('save').addEventListener('click', save);
+  $('again').addEventListener('click', startPick);
+  $('x-close').addEventListener('click', () => {
+    if(window.opener && !window.opener.closed){
+      try{ window.opener.focus(); }catch(e){}
+      window.close();
+      setTimeout(() => { location.href = 'terra.html'; }, 300);
+    } else {
+      location.href = 'terra.html';
+    }
+  });
+
+  async function load(afterSave){
+    const { data:sess } = await sb.auth.getSession();
+    if(!sess || !sess.session) return show('s-login');
+    const { data, error } = await sb.rpc('eg_gift_board');
+    if(error || !data || !data.ok){ $('load-title').textContent = '잠시 문이 열리지 않았습니다'; return show('s-load'); }
+    B = data;
+    if(B.status === 'login') return show('s-login');
+    if(B.status === 'not_crew') return show('s-notcrew');
+    if(B.status === 'not_returned') return show('s-wait');
+    if(B.mine){ paintDone(); show('s-done'); if(afterSave) window.scrollTo(0, 0); return; }
+    if(B.closed){
+      $('wait-title').textContent = '귀환 선물 고르기를 마쳤습니다';
+      $('wait-note').textContent = '고르신 분들께 귀환 선물을 보내 드리는 중입니다.';
+      return show('s-wait');
+    }
+    startPick();
+  }
+  load(false);
+})();
+</script>
+</body>
+</html>
