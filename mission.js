@@ -419,8 +419,13 @@
   }
   function nextText(n){
     if (!n) return '';
-    if (n.title) return '마지막 카드 「' + n.title + '」은 ' + n.date_text + '에 열립니다.';
-    return '다음 미션 카드 ' + (NUM[n.count] || n.count) + ' 장은 ' + n.date_text + '에 열립니다.';
+    /* 1207 새벽 소로 — 토요일 고정을 걷음. 지금 열린 카드를 다 마치면 다음 묶음이 열린다(eg_mission_released) */
+    if (n.title) return '마지막 카드 「' + n.title + '」은 지금 열린 카드를 모두 마치시는 대로 열립니다.';
+    return '지금 열린 카드를 모두 마치시는 대로 다음 미션 카드 ' + (NUM[n.count] || n.count) + ' 장이 열립니다.';
+  }
+  function nextShort(n){
+    if (!n) return '';
+    return '지금 카드를 다 마치시면 다음 ' + (NUM[n.count] || n.count) + ' 장';
   }
   function paintDock(d){
     const card = document.getElementById('dockMission'); if (!card) return;
@@ -431,8 +436,8 @@
     let s;
     if (d.wait_text) s = d.wait_text + ' 출항하는 날 첫 카드가 열립니다';
     else if (o) s = (o.reached ? '닿았습니다 · 소감 쓰기 · ' : '진행 중 · ') + pad(o.no) + ' ' + o.title;
-    else if ((d.done_today || 0) >= (d.daily_max || 2)) s = '오늘 두 곳 탐험 · ' + nextText(d.next).replace('에 열립니다.', '');
-    else s = '하루 최대 두 곳' + (d.next ? ' · 다음 ' + (NUM[d.next.count] || d.next.count) + ' 장 ' + d.next.date_text : '');
+    else if ((d.done_today || 0) >= (d.daily_max || 2)) s = '오늘 두 곳 탐험' + (d.next ? ' · ' + nextShort(d.next) : '');
+    else s = '하루 최대 두 곳' + (d.next ? ' · ' + nextShort(d.next) : '');
     sub.textContent = s;
     const fresh = d.batch && Number(store.get('egm_seen_batch') || 0) < d.batch;
     main.parentElement.querySelectorAll('.pol-new').forEach(x => x.remove());
@@ -536,8 +541,7 @@
       place();
     }
     const n = B.next;
-    $('egm-next').innerHTML = n ? (nextText(n).replace(n.date_text, '<b>' + esc(n.date_text) + '</b>')
-      + (String(n.date) <= '2026-12-19' ? '<br>미션 카드는 12월 19일까지 토요일마다 새로 열립니다.' : '')) : '이제 모든 카드가 열렸습니다.';
+    $('egm-next').innerHTML = n ? esc(nextText(n)) : '이제 모든 카드가 열렸습니다.';
   }
   function place(){
     const slots = document.querySelectorAll('#egm-slots .egm-slot'); const n = slots.length;
