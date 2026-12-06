@@ -204,6 +204,41 @@
   .egm-tsend:disabled{ opacity:.45; cursor:default; }
   .egm-terr{ margin-top:4px; font-size:13px; color:#a8441c; }
   .egm-dot{ display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:#e8b931; box-shadow:0 0 0 2px rgba(0,0,0,.25); vertical-align:2px; }
+  /* ── 33 귀환 — 축포 화면 (1206) ── */
+  .egr{ position:fixed; inset:0; z-index:90040; background:rgba(4,7,18,.94); display:flex; align-items:center; justify-content:center;
+        opacity:0; transition:opacity .8s ease; font-family:'Noto Serif KR','Nanum Myeongjo',serif; }
+  .egr.on{ opacity:1; }
+  .egr-x{ position:fixed; top:18px; right:22px; z-index:2; width:44px; height:44px; border-radius:50%; cursor:pointer; font-size:22px; line-height:1;
+          color:#f4efe6; background:rgba(10,16,40,.6); border:1px solid rgba(244,239,230,.45); }
+  .egr-x:hover{ background:#f4efe6; color:#1d1812; }
+  .egr-stage{ position:relative; width:min(96vw,144vh); aspect-ratio:3/2; container-type:inline-size; overflow:hidden; border-radius:6px;
+              box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .egr-bg{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; user-select:none; }
+  .egr-fx{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .egr-title{ position:absolute; left:5.5%; top:7.5%; color:#fbf3df; pointer-events:none;
+              text-shadow:0 0 1.4cqw rgba(8,14,38,.95), 0 0 .3cqw rgba(8,14,38,.95);
+              opacity:0; transform:translateY(.6cqw); transition:opacity 1.8s ease, transform 1.8s ease; }
+  .egr-title.on{ opacity:1; transform:none; }
+  .egr-title h1{ margin:0; font-size:4.4cqw; font-weight:700; letter-spacing:.08em; }
+  .egr-title .l2{ font-size:2cqw; margin-top:.9cqw; }
+  .egr-title .l3{ font-size:1.35cqw; margin-top:1.3cqw; color:#efe4c8; }
+  .egr-title .asap{ font-size:1.15cqw; margin-top:1cqw; letter-spacing:.18em; color:#e8c27a; font-style:italic; }
+  .egr-open{ position:absolute; left:50%; bottom:4.5%; transform:translate(-50%,.6cqw); opacity:0; pointer-events:none;
+             font:inherit; font-size:1.35cqw; letter-spacing:.04em; color:#fbf3df; cursor:pointer;
+             background:rgba(10,16,40,.62); border:1px solid rgba(232,194,122,.75); border-radius:.4cqw; padding:.85cqw 2.6cqw;
+             box-shadow:0 0 1.6cqw rgba(232,194,122,.18); transition:opacity 1.4s ease, transform 1.4s ease, background .2s; }
+  .egr-open.on{ opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  .egr-open:hover{ background:rgba(28,36,70,.8); }
+  .egr-paper{ position:absolute; left:50%; bottom:0; width:62%; background:#f5eedd; color:#2b2418; padding:2.1cqw 3cqw 2.3cqw;
+              border-radius:.5cqw .5cqw 0 0; box-shadow:0 -1cqw 3cqw rgba(0,0,0,.45); transform:translate(-50%,104%); opacity:0;
+              transition:transform 1.2s cubic-bezier(.2,.7,.2,1), opacity 1.2s ease; }
+  .egr-paper.on{ transform:translate(-50%,0); opacity:1; }
+  .egr-paper h2{ margin:0 0 .9cqw; font-size:1.7cqw; }
+  .egr-paper p{ margin:0 0 .7cqw; font-size:1.26cqw; line-height:1.75; word-break:keep-all; }
+  .egr-thanks{ border-top:1px solid rgba(43,36,24,.18); padding-top:1cqw; margin-top:1.1cqw; }
+  .egr-gift{ display:block; margin:1.3cqw auto 0; font:inherit; font-size:1.4cqw; padding:.9cqw 3.2cqw; background:#2b2418; color:#f5eedd;
+             border:0; border-radius:.4cqw; cursor:pointer; }
+  .egr-gift:hover{ background:#4a3d27; }
   `;
 
   const GUIDE = `
@@ -477,7 +512,8 @@
         + '<span class="egm-no">' + pad(c.no) + '</span><span class="egm-ttl">' + esc(c.title) + '</span><span class="egm-knd">' + esc(c.kind || '') + '</span>'
         + '<div class="egm-paper"><span class="egm-mine">' + esc(c.essay || '') + '</span><span class="egm-cday">' + esc(c.cleared_text || '') + ' 클리어</span>'
         + '<div class="egm-brow"><button class="egm-btn line" type="button" data-act="essay" data-no="' + c.no + '">내 소감</button>'
-        + '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">대원들의 소감' + (c.voices_n ? ' ' + c.voices_n : '') + (c.new_talk ? '<i class="egm-dot" title="내 소감에 새 한마디"></i>' : '') + '</button></div></div></div>';
+        + '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">대원들의 소감' + (c.voices_n ? ' ' + c.voices_n : '') + (c.new_talk ? '<i class="egm-dot" title="내 소감에 새 한마디"></i>' : '') + '</button></div>'
+        + (c.no === RETURN_NO ? '<button class="egm-btn" type="button" data-act="gift">귀환 선물 고르기</button>' : '') + '</div></div>';
     } else if (B.leader && c.voices_n){
       /* ⭐ 1119 소로 — 팀장은 마치지 않은 카드라도 대원들의 소감을 읽고 한마디를 남긴다 */
       back = back.replace(/<\/div>$/, '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">대원들의 소감 ' + c.voices_n + '</button></div>');
@@ -539,6 +575,7 @@
     if (act === 'link'){ location.href = b.dataset.href; return; }
     if (act === 'essay') return openEssayFor(no);
     if (act === 'voices') return openVoices(no);
+    if (act === 'gift') return goGift();
     if (act === 'start'){
       if (BUSY) return; BUSY = true; b.disabled = true;
       try{
@@ -602,10 +639,143 @@
       const el = $('egm-card-' + no);
       if (el){ el.classList.remove('flipped'); void el.offsetWidth; requestAnimationFrame(() => { el.classList.add('flipped'); settle(2300); }); }
       const done = B.done_today || 0, max = B.daily_max || 2;
-      setTimeout(() => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000), 800);
+      const apple = () => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000);
+      /* 1206 — 33 귀환은 축포 화면이 먼저, 사과 알림은 화면을 닫은 뒤 */
+      if (no === RETURN_NO) setTimeout(() => openReturn(() => setTimeout(apple, 400)), 900);
+      else setTimeout(apple, 800);
     } else {
       toast('소감을 고쳐 저장했습니다.', null, null, 3000);
     }
+  }
+
+  /* ── 33 귀환 — 축포 화면 (1206 소로 · 파이스) ─────────────────────────
+     33을 처음 저장하는 순간 크게 열린다. 그림 mission/return_harbor.webp(소로 ChatGPT 1206).
+     축포는 캔버스로 — 배 윤곽(mission/return_mask.png) 안의 불꽃은 지워 배 뒤 먼바다에서 쏘아 올린 것처럼(소로 「배 아랫단에 대포가 설치된 느낌」).
+     안내 종이는 저절로 올라오지 않는다 — [귀환 선물 안내 보기]를 누르면 스르르 · 그림을 누르면 내려간다(소로).
+     [귀환 선물 고르기] → gift.html(가장 바깥 창에서). 결정문 1203 저녁 · 1206 문구 확정. */
+  const RETURN_NO = 33;
+  let RET = null;
+  function goGift(){ try{ (window.top || window).location.href = 'gift.html'; }catch(e){ location.href = 'gift.html'; } }
+  function openReturn(after){
+    if (RET) return;
+    mount();
+    const wrap = document.createElement('div'); wrap.className = 'egr';
+    wrap.innerHTML = '<button class="egr-x" type="button" aria-label="닫기" title="닫기">×</button>'
+      + '<div class="egr-stage"><img class="egr-bg" src="mission/return_harbor.webp?v=1206" alt="밤 항구로 돌아오는 폴라리스호"><canvas class="egr-fx"></canvas>'
+      + '<div class="egr-title"><h1>축하합니다.</h1><div class="l2">폴라리스호가 무사히 돌아왔습니다.</div>'
+      + '<div class="l3">처음 배에 오르던 날부터 이 항구까지, 천천히 함께해 주셔서 고맙습니다.</div><div class="asap">As Slow As Possible.</div></div>'
+      + '<button class="egr-open" type="button">귀환 선물 안내 보기</button>'
+      + '<div class="egr-paper"><h2>귀환 선물 안내드립니다.</h2>'
+      + '<p>아래를 클릭해 포토카드 35종 가운데 10개, 명화 엽서 20종 가운데 5개를 직접 골라 주세요.</p>'
+      + '<p>고르신 카드와 엽서를 준비해 보내 드립니다. 대략 2~3주 정도 시간이 소요됩니다. 느긋하게 기다리시면 잊으실 만할 무렵, 짠~ 하고 도착하지 않을까요?</p>'
+      + '<div class="egr-thanks"><p>그간 정말 고생 많으셨습니다.</p>'
+      + '<p>향후, 탐험대의 경험을 바탕으로 미션 카드 방식을 신입 회원의 오리엔테이션 용도로 활용하는 방안을 기획 중입니다. 탐험대의 노력이 앞으로 EG유니버스를 찾으실 많은 분의 길잡이로 쓰일 수 있어서 감사한 마음입니다. 다시 한 번 존경과 감사의 마음을 전합니다.</p></div>'
+      + '<button class="egr-gift" type="button">귀환 선물 고르기</button></div></div>';
+    document.body.appendChild(wrap);
+    const q = s => wrap.querySelector(s);
+    const stage = q('.egr-stage'), cv = q('.egr-fx'), ctx = cv.getContext('2d');
+    const title = q('.egr-title'), paper = q('.egr-paper'), openBtn = q('.egr-open');
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, H = 0;
+    function resize(){
+      const r = stage.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const ro = ('ResizeObserver' in window) ? new ResizeObserver(resize) : null; if (ro) ro.observe(stage); resize();
+    const mask = new Image(); let maskOk = false; mask.onload = () => { maskOk = true; }; mask.src = 'mission/return_mask.png?v=1206';
+
+    const PAL = ['#ffd27a','#ffb35c','#ff7a59','#ff9ec7','#7fe3d4','#9ecbff','#c9a2ff','#fff4dc'];
+    const WATER = .765, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+    const OPENING = [[.20,.30,.13,'peony'],[.50,.44,.20,'peony'],[.80,.68,.12,'peony'],[1.10,.84,.10,'ring'],[1.45,.72,.18,'willow'],[1.80,.88,.17,'peony'],
+                     [2.15,.62,.08,'peony'],[2.50,.58,.16,'ring'],[2.90,.80,.19,'willow'],[3.30,.90,.12,'peony'],[3.65,.66,.14,'peony']];
+    let rockets = [], sparks = [], glows = [], clock = 0, nextAuto = 0, oi = 0, titleOn = false, btnOn = false, paperOn = false, raf = 0, last = performance.now();
+    const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')'; };
+    function launch(tx, ty, type){
+      const sx = tx < .5 ? rnd(.36, .45) : Math.min(.9, Math.max(.52, tx + rnd(-.04, .04)));
+      rockets.push({ sx, sy: rnd(.66, .70), tx, ty, t: 0, dur: rnd(.8, 1.1), type, trail: [] });
+    }
+    function burst(x, y, type){
+      const c1 = pick(PAL), c2 = Math.random() < .5 ? pick(PAL) : c1, v = W * rnd(.19, .24);
+      let n, k, g, life;
+      if (type === 'willow'){ n = 70; k = 1.5; g = W * .045; life = [2.6, 3.4]; }
+      else if (type === 'ring'){ n = 64; k = 2.3; g = W * .05; life = [1.4, 1.9]; }
+      else { n = 110; k = 2.3; g = W * .06; life = [1.4, 2.1]; }
+      const tilt = rnd(.55, .85), rot = rnd(0, Math.PI * 2);
+      for (let i = 0; i < n; i++){
+        const a = type === 'peony' ? Math.random() * Math.PI * 2 : (i / n) * Math.PI * 2;
+        let s = type === 'ring' ? v * .9 : v * (i < n * .2 ? rnd(.25, .55) : rnd(.78, 1));
+        if (type === 'willow') s = v * rnd(.6, .95);
+        let vx = Math.cos(a) * s, vy = Math.sin(a) * s;
+        if (type === 'ring'){ const yy = vy * tilt, r0 = Math.cos(rot), r1 = Math.sin(rot); const nx = vx * r0 - yy * r1, ny = vx * r1 + yy * r0; vx = nx; vy = ny; }
+        sparks.push({ x, y, vx, vy, k, g, life: rnd(life[0], life[1]), age: 0, color: type === 'willow' ? '#ffcf73' : (i % 3 === 0 ? c2 : c1),
+                      tw: Math.random() < .35, ph: rnd(0, 6.28), w: type === 'willow' ? 1.3 : 1.6, h: [] });
+      }
+      glows.push({ x, y, color: c1, age: 0, life: .9 });
+    }
+    function frame(dt){
+      clock += dt;
+      if (!reduce){
+        while (oi < OPENING.length && clock >= OPENING[oi][0]){ const o = OPENING[oi++]; launch(o[1], o[2], o[3]); }
+        if (oi >= OPENING.length && clock >= nextAuto){
+          const fire = () => launch(rnd(.58, .9), rnd(.06, .21), Math.random() < .25 ? 'willow' : (Math.random() < .3 ? 'ring' : 'peony'));
+          fire(); if (Math.random() < .3) setTimeout(fire, 260);
+          nextAuto = clock + (clock > 30 ? rnd(4, 7) : rnd(2.2, 4));
+        }
+      }
+      if (!titleOn && clock >= 3.4){ titleOn = true; title.classList.add('on'); }
+      if (!btnOn && clock >= 5.2){ btnOn = true; if (!paperOn) openBtn.classList.add('on'); }
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      const wy = WATER * H;
+      for (let i = glows.length - 1; i >= 0; i--){
+        const gl = glows[i]; gl.age += dt; const f = 1 - gl.age / gl.life; if (f <= 0){ glows.splice(i, 1); continue; }
+        let gr = ctx.createRadialGradient(gl.x, gl.y, 0, gl.x, gl.y, W * .14);
+        gr.addColorStop(0, hexA(gl.color, .28 * f)); gr.addColorStop(1, hexA(gl.color, 0));
+        ctx.fillStyle = gr; ctx.fillRect(gl.x - W * .14, gl.y - W * .14, W * .28, W * .28);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, wy, W, H - wy); ctx.clip(); ctx.translate(gl.x, wy + (wy - gl.y) * .32); ctx.scale(.55, 1.7);
+        gr = ctx.createRadialGradient(0, 0, 0, 0, 0, W * .06); gr.addColorStop(0, hexA(gl.color, .22 * f)); gr.addColorStop(1, hexA(gl.color, 0));
+        ctx.fillStyle = gr; ctx.fillRect(-W * .06, -W * .06, W * .12, W * .12); ctx.restore();
+      }
+      ctx.lineCap = 'round';
+      for (let i = rockets.length - 1; i >= 0; i--){
+        const r = rockets[i]; r.t += dt; const u = Math.min(1, r.t / r.dur), p = 1 - (1 - u) * (1 - u);
+        const x = (r.sx + (r.tx - r.sx) * p) * W, y = (r.sy + (r.ty - r.sy) * p) * H;
+        r.trail.push([x, y]); if (r.trail.length > 10) r.trail.shift();
+        for (let j = 1; j < r.trail.length; j++){ ctx.strokeStyle = hexA('#ffd9a0', .08 + .5 * j / r.trail.length); ctx.lineWidth = 1.6; ctx.beginPath();
+          ctx.moveTo(r.trail[j - 1][0], r.trail[j - 1][1]); ctx.lineTo(r.trail[j][0], r.trail[j][1]); ctx.stroke(); }
+        ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+        if (u >= 1){ rockets.splice(i, 1); burst(x, y, r.type); }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--){
+        const s = sparks[i]; s.age += dt; const f = 1 - s.age / s.life; if (f <= 0){ sparks.splice(i, 1); continue; }
+        const d = Math.exp(-s.k * dt); s.vx *= d; s.vy = s.vy * d + s.g * dt;
+        s.h.push([s.x, s.y]); if (s.h.length > (s.k < 2 ? 7 : 4)) s.h.shift(); s.x += s.vx * dt; s.y += s.vy * dt;
+        let a = Math.pow(f, 1.25); if (s.tw && f < .55) a *= .45 + .55 * Math.abs(Math.sin(clock * 22 + s.ph));
+        ctx.strokeStyle = hexA(s.color, a); ctx.lineWidth = s.w; ctx.beginPath();
+        const h0 = s.h[0] || [s.x, s.y]; ctx.moveTo(h0[0], h0[1]); for (let j = 1; j < s.h.length; j++) ctx.lineTo(s.h[j][0], s.h[j][1]);
+        ctx.lineTo(s.x, s.y); ctx.stroke();
+      }
+      if (maskOk){ ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(mask, 0, 0, W, H); }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    function loop(now){ const dt = Math.min(.05, (now - last) / 1000); last = now; frame(dt); raf = requestAnimationFrame(loop); }
+    function setPaper(on){ paperOn = on; paper.classList.toggle('on', on); openBtn.classList.toggle('on', !on && btnOn); }
+    function close(){
+      if (!RET) return; RET = null;
+      cancelAnimationFrame(raf); if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey, true);
+      wrap.classList.remove('on'); setTimeout(() => wrap.remove(), 800);
+      if (typeof after === 'function') after();
+    }
+    function onKey(e){ if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } }
+    openBtn.addEventListener('click', e => { e.stopPropagation(); setPaper(true); });
+    stage.addEventListener('click', e => { if (paper.contains(e.target) || e.target === openBtn) return; if (paperOn) setPaper(false); });
+    q('.egr-gift').addEventListener('click', goGift);
+    q('.egr-x').addEventListener('click', close);
+    document.addEventListener('keydown', onKey, true);
+    RET = { close };
+    if (reduce){ titleOn = btnOn = true; title.classList.add('on'); openBtn.classList.add('on'); }
+    requestAnimationFrame(() => wrap.classList.add('on'));
+    raf = requestAnimationFrame(loop);
   }
 
   /* ── 대원들의 소감 ── */
@@ -703,5 +873,5 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   }
 
-  window.egMission = { init, mark, check, openBoard, refresh, toast };
+  window.egMission = { init, mark, check, openBoard, refresh, toast, openReturn };
 })();
