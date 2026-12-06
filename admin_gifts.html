@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>귀환 선물 명단</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  귀환 선물 명단 (1206 오후 · 결정문 1206 탐험대 · 노트 v359 §4 ①)
+  · 33을 마친 대원이 gift.html 에서 고른 인물카드 · 엽서와 받는 곳을 운영자가 본다.
+  · 읽기 eg_gift_orders() — 운영자 · 살롱지기만 ok. 이름표는 eg_gift_board() 의 목록으로 맞춘다.
+  · 쓰기 eg_gift_mark_shipped(user, true|false) — 「보냄」과 되돌리기. 그 밖에는 아무것도 고치지 않는다.
+  · 종이 결 · 먹색 글씨(검은 바탕 금지 · 1007 소로).
+-->
+<style>
+*{ box-sizing:border-box; margin:0; padding:0; }
+:root{
+  --bg:#f6f1e7; --panel:#fffdf8; --ink:#2a251d; --dim:#7d725f; --line:#e2d8c4;
+  --gold:#9a7a2c; --ok:#3f7a4d; --okbg:#e8f1e7; --warn:#a2622a;
+}
+body{ background:var(--bg); color:var(--ink); font-family:'Noto Serif KR',serif; font-size:14px; line-height:1.6; }
+.wrap{ max-width:1180px; margin:0 auto; padding:28px 22px 60px; }
+h1{ font-size:22px; font-weight:600; letter-spacing:.02em; }
+.sub{ color:var(--dim); font-size:12.5px; margin-top:4px; }
+.sum{ display:flex; gap:12px; margin:20px 0 14px; flex-wrap:wrap; }
+.sum div{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:120px; }
+.sum b{ display:block; font-size:22px; font-weight:600; }
+.sum span{ font-size:12px; color:var(--dim); }
+.bar{ display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+.bar button, .row button{ font:inherit; font-size:12.5px; border:1px solid var(--line); background:var(--panel);
+  color:var(--ink); border-radius:7px; padding:5px 11px; cursor:pointer; }
+.bar button.on{ border-color:var(--gold); color:var(--gold); font-weight:600; }
+.list{ display:flex; flex-direction:column; gap:10px; }
+.row{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px;
+  display:grid; grid-template-columns:96px 1fr 1.25fr 128px; gap:14px; align-items:start; }
+.row.done{ background:var(--okbg); }
+@media(max-width:900px){ .row{ grid-template-columns:1fr; } }
+.no{ font-size:18px; font-weight:600; color:var(--gold); }
+.no small{ display:block; font-size:11.5px; color:var(--dim); font-weight:400; margin-top:2px; }
+.lab{ font-size:11px; color:var(--dim); letter-spacing:.08em; margin-bottom:2px; }
+.addr{ white-space:pre-line; }
+.picks{ font-size:13px; }
+.picks p + .lab{ margin-top:8px; }
+.st{ display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+.st .when{ font-size:11.5px; color:var(--ok); text-align:center; }
+.st button.ship{ border-color:var(--gold); color:var(--gold); font-weight:600; }
+.st button.undo{ color:var(--dim); font-size:11.5px; }
+.empty{ padding:40px; text-align:center; color:var(--dim); background:var(--panel); border:1px dashed var(--line); border-radius:12px; }
+#gate{ max-width:360px; margin:80px auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; }
+#gate h2{ font-size:18px; margin-bottom:10px; }
+#gate input{ width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:7px; margin-bottom:8px; background:#fff; }
+#gate button{ width:100%; font:inherit; padding:8px; border:1px solid var(--gold); color:var(--gold); background:var(--panel); border-radius:7px; cursor:pointer; }
+#toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff;
+  padding:8px 16px; border-radius:8px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
+#toast.on{ opacity:.92; }
+</style>
+</head>
+<body>
+
+<div id="gate" hidden>
+  <h2>귀환 선물 명단</h2>
+  <p class="sub" style="margin-bottom:12px">운영자 계정으로 들어와 주세요.</p>
+  <input id="em" type="email" placeholder="이메일" autocomplete="username">
+  <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password">
+  <button id="loginBtn" type="button">들어가기</button>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <h1>귀환 선물 명단</h1>
+  <p class="sub">미션 33을 마치고 선물을 고른 대원입니다. 택배를 부친 뒤 [보냄]을 눌러 주세요. 대원이 다시 고르면 고친 시각이 바뀝니다.</p>
+
+  <div class="sum">
+    <div><b id="nAll">0</b><span>고른 대원</span></div>
+    <div><b id="nDone">0</b><span>보낸 것</span></div>
+    <div><b id="nLeft">0</b><span>남은 것</span></div>
+  </div>
+
+  <div class="bar">
+    <button type="button" data-f="all" class="on">전부</button>
+    <button type="button" data-f="left">남은 것</button>
+    <button type="button" data-f="done">보낸 것</button>
+    <span style="flex:1"></span>
+    <button type="button" id="reload">새로 불러오기</button>
+  </div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPA_URL = 'https://cyhlotwdisjvoxvfkpnd.supabase.co';
+const SUPA_KEY = 'sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR';
+const sb = createClient(SUPA_URL, SUPA_KEY, {
+  auth:{ storageKey:'eungyo-auth', persistSession:true, autoRefreshToken:true }
+});
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ROWS = [], CARD = {}, POST = {}, FILTER = 'all';
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(()=> t.classList.remove('on'), 1800);
+}
+function when(ts){
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleString('ko-KR', { timeZone:'Asia/Seoul', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+}
+
+/* ── 문지기 ── */
+async function boot(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session){ $('#gate').hidden = false; return; }
+  const { data } = await sb.rpc('eg_gift_orders');
+  if (!data || !data.ok){
+    $('#gate').hidden = false;
+    $('#gate').innerHTML = '<h2>귀환 선물 명단</h2><p class="sub">이 화면은 운영자에게만 열립니다.</p>';
+    return;
+  }
+  $('#gate').hidden = true; $('#app').hidden = false;
+  await loadNames();
+  ROWS = data.rows || [];
+  render();
+}
+$('#loginBtn').addEventListener('click', async ()=>{
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error){ toast('들어가지 못했습니다 — ' + error.message); return; }
+  boot();
+});
+
+/* ── 이름표 — 선물 목록(eg_gift_board)에서 카드 id → 인물, 엽서 id → 그림 ── */
+async function loadNames(){
+  const { data } = await sb.rpc('eg_gift_board');
+  if (!data || !data.ok) return;
+  (data.cards || []).forEach(c => { CARD[String(c.id)] = c.name; });
+  (data.postcards || []).forEach(p => {
+    const nm = p.name + (p.artist ? ' · ' + p.artist : '');
+    if (p.id != null) POST[String(p.id)] = nm;
+  });
+}
+
+async function load(){
+  const { data } = await sb.rpc('eg_gift_orders');
+  if (!data || !data.ok){ toast('명단을 불러오지 못했습니다'); return; }
+  ROWS = data.rows || [];
+  render();
+}
+
+function render(){
+  const done = ROWS.filter(r => r.shipped_at).length;
+  $('#nAll').textContent = ROWS.length;
+  $('#nDone').textContent = done;
+  $('#nLeft').textContent = ROWS.length - done;
+
+  const list = $('#list');
+  const rows = ROWS.filter(r => FILTER === 'all' || (FILTER === 'done' ? r.shipped_at : !r.shipped_at));
+  if (!rows.length){
+    list.innerHTML = '<div class="empty">' + (ROWS.length ? '이 칸에 해당하는 대원이 없습니다.' : '아직 선물을 고른 대원이 없습니다.') + '</div>';
+    return;
+  }
+  list.innerHTML = rows.map(r => {
+    const no = r.crew_no != null ? 'No.' + String(r.crew_no).padStart(3, '0') : '대원 번호 없음';
+    const cards = (r.cards || []).map(id => CARD[String(id)] || ('별 ' + id)).join(' · ');
+    const posts = (r.postcards || []).map(id => POST[String(id)] || id).join(' · ');
+    const addr = (r.zip ? '(' + r.zip + ') ' : '') + (r.addr1 || '') + (r.addr2 ? '\n' + r.addr2 : '');
+    return `<div class="row${r.shipped_at ? ' done' : ''}" data-u="${esc(r.user_id)}">
+      <div class="no">${esc(no)}<small>고친 시각 ${esc(when(r.updated_at))}</small></div>
+      <div>
+        <div class="lab">받는 분</div><p>${esc(r.recipient)}</p>
+        <div class="lab" style="margin-top:8px">연락처</div><p>${esc(r.phone)}</p>
+        <div class="lab" style="margin-top:8px">주소</div><p class="addr">${esc(addr)}</p>
+      </div>
+      <div class="picks">
+        <div class="lab">인물카드 ${(r.cards || []).length}장</div><p>${esc(cards)}</p>
+        <div class="lab">명화 엽서 ${(r.postcards || []).length}장</div><p>${esc(posts)}</p>
+      </div>
+      <div class="st">
+        <button type="button" class="copy">받는 곳 복사</button>
+        ${r.shipped_at
+          ? `<div class="when">보냄 · ${esc(when(r.shipped_at))}</div><button type="button" class="undo">보냄 취소</button>`
+          : `<button type="button" class="ship">보냄</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ── 단추 ── */
+document.querySelectorAll('.bar [data-f]').forEach(b => b.addEventListener('click', ()=>{
+  FILTER = b.dataset.f;
+  document.querySelectorAll('.bar [data-f]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+$('#reload').addEventListener('click', load);
+
+$('#list').addEventListener('click', async (e)=>{
+  const row = e.target.closest('.row'); if (!row) return;
+  const r = ROWS.find(x => x.user_id === row.dataset.u); if (!r) return;
+
+  if (e.target.classList.contains('copy')){
+    const txt = [r.recipient, r.phone, (r.zip ? '(' + r.zip + ') ' : '') + (r.addr1 || '') + (r.addr2 ? ' ' + r.addr2 : '')].join('\n');
+    try{ await navigator.clipboard.writeText(txt); toast('받는 곳을 복사했습니다'); }
+    catch(_){ toast('복사하지 못했습니다'); }
+    return;
+  }
+  const ship = e.target.classList.contains('ship'), undo = e.target.classList.contains('undo');
+  if (!ship && !undo) return;
+  e.target.disabled = true;
+  const { data, error } = await sb.rpc('eg_gift_mark_shipped', { p_user: r.user_id, p_shipped: ship });
+  if (error || !data || !data.ok){ toast('표시하지 못했습니다'); e.target.disabled = false; return; }
+  r.shipped_at = data.shipped_at;
+  toast(ship ? '보냄으로 표시했습니다' : '보냄을 취소했습니다');
+  render();
+});
+
+boot();
+</script>
+</body>
+</html>
