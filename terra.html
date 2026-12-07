@@ -1585,6 +1585,9 @@ window.EGQ = (function(){
     font:600 9px/1.4 "Cormorant Garamond",serif; letter-spacing:.08em;
     color:#3D2B1F; background:#C9A84C; vertical-align:2px; }
   .feed-new.on{ display:inline-block; }
+  .dock-feed{ margin-top:5px; font-size:11.5px; font-weight:700; color:#5A4636;
+    letter-spacing:.02em; cursor:pointer; display:inline-block; }
+  .dock-feed:hover{ color:#3D2B1F; text-decoration:underline; text-underline-offset:3px; }
   @keyframes mailPulse{
     0%,100%{ transform:scale(1);    filter:drop-shadow(0 0 0 rgba(156,59,52,0)); }
        26%{ transform:scale(1.34);  filter:drop-shadow(0 0 5px rgba(156,59,52,.55)); }
@@ -2253,14 +2256,6 @@ window.EGQ = (function(){
     <div class="dock-card nogo orn" id="dockMail" role="button" tabindex="0">
       <div class="dock-main"><span>EG 타벨라이</span><span class="mail-seal" id="mailSeal" aria-hidden="true"><svg viewBox="0 0 15 11" xmlns="http://www.w3.org/2000/svg"><rect x=".7" y=".7" width="13.6" height="9.6" rx="1.4" fill="#9c3b34"/><path d="M.7 1.6 L7.5 6.4 L14.3 1.6" fill="none" stroke="#f4e6c2" stroke-width="1.1" stroke-linejoin="round"/></svg></span></div>
       <div class="dock-sub">교양의 벗들과 나눈 편지</div>
-    </div>
-    <!-- ⭐ 1208 소로 — EG에 올라온 새 글. 콩파뇽이 곳곳에 남긴 글(한스푼 오피니언 · 응답의 정원 ·
-         미션 소감 · 콜레주 기록과 한마디 · 책의 방)을 교양 한스푼 카페 벽 한 판에 모은다.
-         새 글이 있으면 NEW 하나 — 개수는 세어 보이지 않는다(영혼 헌장 v1.1 9.3).
-         누르면 카페로 들어가 판이 바로 열린다(hello_spoon_v1.html?feed=1). -->
-    <div class="dock-card nogo orn" id="dockFeed" role="button" tabindex="0">
-      <div class="dock-main"><span>EG에 올라온 새 글</span><span class="feed-new" id="feedNew" aria-hidden="true">NEW</span></div>
-      <div class="dock-sub">교양 한스푼 카페 벽에 걸린 글</div>
     </div>
     <!-- 0915 — EG가이드북. 순례자가 크레덴시알과 함께 배낭에 넣고 걷는 안내서.
          누르면 흐린 지구 위에 입체 표지가 뜨고, 좌우로 앞뒤를 보고, 몸통을 누르면 책이 열린다.
@@ -7619,16 +7614,18 @@ async function tickMailSeal(){
 }
 /* ── 1208 — EG에 올라온 새 글 · NEW. 마지막으로 판을 본 뒤 남의 새 글이 있으면 선다.
    ⚠ 처음 여는 분은 최근 7일 글만 센다(서버 eg_feed_new_count). 개수는 화면에 쓰지 않는다. */
+/* ⚠ 한스푼 카드는 loadDock이 다시 그린다 — 상태를 들고 있다가 그릴 때마다 paintFeedNew로 다시 칠한다 */
+let FEED_NEW = false;
+function paintFeedNew(){ const el = document.getElementById("feedNew"); if (el) el.classList.toggle("on", FEED_NEW); }
 async function tickFeedNew(){
-  const el = document.getElementById("feedNew");
-  if (!el) return;
   try{
     const { data:{ session } } = await supa.auth.getSession();
-    if (!session){ el.classList.remove("on"); return; }
+    if (!session){ FEED_NEW = false; paintFeedNew(); return; }
     const { data, error } = await supa.rpc("eg_feed_new_count");
     if (error) throw error;
-    el.classList.toggle("on", (data || 0) > 0);
-  }catch(e){ el.classList.remove("on"); }
+    FEED_NEW = (data || 0) > 0;
+  }catch(e){ FEED_NEW = false; }
+  paintFeedNew();
 }
 /* 우편함에서 하나를 열면 액자가 알려 준다 — 그 자리에서 봉랍을 다시 잰다 */
 window.addEventListener("message", (e)=>{
@@ -8191,15 +8188,12 @@ function wireTerra(){
     try{ tuckMailEnvelope(); }catch(_){}
     if (e.target.closest("#dockCredencial")) openCredCard(false);
     if (e.target.closest("#dockMail"))       openMailCard();
-    if (e.target.closest("#dockFeed"))       enterRoomUrl("hello_spoon_v1.html?feed=1", "교양 한스푼");
   });
   document.getElementById("egDock").addEventListener("keydown", (e)=>{
     if ((e.key === "Enter" || e.key === " ") && e.target.closest("#dockCredencial")){
       e.preventDefault(); openCredCard(false); }
     if ((e.key === "Enter" || e.key === " ") && e.target.closest("#dockMail")){
       e.preventDefault(); openMailCard(); }
-    if ((e.key === "Enter" || e.key === " ") && e.target.closest("#dockFeed")){
-      e.preventDefault(); enterRoomUrl("hello_spoon_v1.html?feed=1", "교양 한스푼"); }
   });
   /* ⚠ 0817 소로 — 배낭 두 카드의 작은 타륜은 **직행 키**다.
        카드 몸통 = 지구 위 카드(수첩·우편함) 그대로. 타륜 = 자화상의 그 액자로 곧장.
@@ -9673,8 +9667,13 @@ async function loadDock(){
        ⚠ 서브타이틀은 terraPins에서 읽는다. 순회를 자동화해도 이 줄은 안 고친다. */
     items.push({ id:"spoon", sec:"lectio", cls:"uni",
       html: '<div class="dock-main"><span>교양 한스푼</span></div>'
-          + '<div class="dock-sub" id="spoonSub"></div>',
-      onClick: ()=>{
+          + '<div class="dock-sub" id="spoonSub"></div>'
+          /* ⭐ 1208 소로 — 폴리도르(오늘의 카페) 아래 칸. 조금 굵게 「EG에 올라온 새 글」 · 새 글이 있으면 NEW.
+             이 줄을 누르면 비행 없이 카페로 들어가 판이 바로 열린다(hello_spoon_v1.html?feed=1). */
+          + '<div class="dock-feed" id="spoonFeed" role="button" tabindex="0">EG에 올라온 새 글<span class="feed-new" id="feedNew" aria-hidden="true">NEW</span></div>',
+      onClick: (ev)=>{
+        if (ev && ev.target && ev.target.closest && ev.target.closest("#spoonFeed")){
+          enterRoomUrl("hello_spoon_v1.html?feed=1", "교양 한스푼"); return; }
         const p = spoonOnDuty();
         if (p) flyToPark(p);
         else enterRoomUrl("hello_spoon_v1.html", "교양 한스푼");   /* 당번 없으면 직행 문 (안전망) */
@@ -10057,6 +10056,7 @@ async function loadDock(){
        오늘 어디가 열리든 늘 같은 이름을 내걸었다. */
     (function(){ const p = (typeof spoonOnDuty==="function") ? spoonOnDuty() : null;
       const el=document.getElementById("spoonSub"); if (el && p) el.textContent = p.name; })();
+    try{ paintFeedNew(); }catch(_){}   /* 1208 — 다시 그린 한스푼 카드에 NEW 상태를 되살린다 */
     if (liveCountdown) startCountdown(["dockCount"], cdTarget);
     loadAppleIncome();                     /* 0728 — 사과 표시도 함께 (60초 스로틀) */
   }catch(e){ console.warn("도크 로딩 실패:", e); }
