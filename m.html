@@ -565,7 +565,17 @@ async function loadNext(){
       .select("match_date,home_team,away_team")
       .gt("match_date", today()).eq("is_my_game", true)
       .order("match_date", { ascending:true }).limit(1);
-    if (r.error || !r.data || !r.data.length) return;
+    if (r.error) return;
+    if (!r.data || !r.data.length){
+      /* 일정이 깔리지 않은 계정 — 다음 경기 날(화 · 목)만 알린다 */
+      var p = egSky.parts(), base = new Date(p.y, p.mo-1, p.d), k = 1, nd;
+      for (; k <= 7; k++){ nd = new Date(base); nd.setDate(base.getDate()+k); if (nd.getDay()===2 || nd.getDay()===4) break; }
+      box.innerHTML = '<span class="n-lab">다음 경기</span>'
+        + '<span class="n-row">' + emblem("soro", true) + '</span>'
+        + '<span class="n-when">' + (nd.getMonth()+1) + '월 ' + nd.getDate() + '일(' + DOW[nd.getDay()] + ')</span>';
+      wireEmblemFallback(box);
+      return;
+    }
     var n = r.data[0], mine = "soro";
     var opp = (n.home_team === mine) ? n.away_team : n.home_team;
     var home = (n.home_team === mine);
