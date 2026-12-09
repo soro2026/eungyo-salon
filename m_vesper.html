@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B1A24">
+<title>베스페르 · EG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   m_vesper.html — 모바일 EG · 베스페르 (1209 소로)
+   ⭐ 노트북 베스페르는 해 지는 곳을 따라 나는 30분 비행 안에서 쓴다. 폰에는 비행이 없다.
+     그래서 폰은 「지금 해가 지는 곳」 한 줄을 머리에 달고 쓴다 — 노트북 비행이 출발하는
+     그 자리(eg_geo pickSunsetLand · 태양 고도 −1°)를 같은 셈으로 찾는다.
+   ⭐ 쓰기 · 읽기 둘 다(1209 소로 「쓰기도 모바일에서」).
+     서버 함수는 노트북과 한 벌 — save_my_diary · get_my_diary · get_my_diary_list ·
+     get_diary_seed · diary_first_line. 다섯 다 auth.uid() 로만 뽑는다(남의 일기는 안 온다).
+   ⭐ 노트북과 같은 약속 —
+     · 손을 멈추면 2.5초 뒤 조용히 초안(draft)으로 남긴다(결정문 13호). 지난 일기를 고치는 중이면 saved 로.
+     · 쓴 시간은 입력과 입력 사이만 더한다(120초가 넘는 틈은 자리를 비운 것).
+     · 첫 문장(씨앗)은 일기의 일부다. 씨앗만 있으면 저장하지 않는다.
+     · 도장은 놓기만 한다 — 누르는 것은 손님이다(크레덴시알 결정문 3호).
+     · 종이색 열두 벌 — 새 글이 태어날 때 한 벌 뽑아 그 글에 박는다. 읽을 때도 그날 그 색.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{ --pad:18px; --night:#1B1A24; --gold:#C9A961; --cream:#F3EDE1; --mute:rgba(243,237,225,.62); --line:rgba(243,237,225,.12); }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html,body{ margin:0; padding:0; background:#0B0B10; }
+body{ font-family:'Gowun Batang',serif; color:var(--cream); -webkit-font-smoothing:antialiased; }
+button{ font-family:inherit; color:inherit; }
+#wrap{ max-width:640px; margin:0 auto; min-height:100vh; min-height:100dvh; background:var(--night);
+       padding-bottom:calc(env(safe-area-inset-bottom) + 40px); }
+#bar{ position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; min-height:46px;
+      padding:calc(env(safe-area-inset-top) + 4px) 14px 4px; background:rgba(27,26,36,.96);
+      -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+#bar .back{ font-size:14px; color:var(--gold); padding:8px 2px; background:none; border:0; cursor:pointer; white-space:nowrap; text-decoration:none; }
+#bar .here{ flex:1; min-width:0; text-align:right; font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.18em;
+            color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bar .save{ display:none; font-size:14px; padding:8px 14px; border-radius:18px; border:0; background:var(--gold); color:#1B1A24; cursor:pointer; }
+#bar .save[disabled]{ opacity:.5; }
+#view{ padding:0 var(--pad); }
+.boot{ padding:110px 10px; text-align:center; color:var(--mute); font-size:14px; letter-spacing:.06em; line-height:1.9; }
+.boot a{ color:var(--gold); }
+
+.ttl{ text-align:center; margin:28px 0 20px; }
+.ttl .la{ font-family:'EB Garamond',serif; font-size:11.5px; letter-spacing:.34em; text-indent:.34em; color:var(--gold); }
+.ttl .ko{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:24px; margin-top:8px; }
+.ttl .sub{ font-size:13px; color:var(--mute); margin-top:10px; line-height:1.75; word-break:keep-all; }
+
+/* 오늘 쓰기 카드 */
+.today{ display:block; width:100%; text-align:left; border:1px solid rgba(201,169,97,.45); border-radius:16px; padding:16px 18px;
+        background:linear-gradient(160deg,rgba(201,169,97,.16),rgba(201,169,97,.04)); cursor:pointer; margin-bottom:22px; }
+.today .k{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:17px; color:var(--cream); }
+.today .s{ font-size:12.5px; color:var(--mute); margin-top:6px; line-height:1.6; word-break:keep-all; }
+.today .s b{ color:var(--gold); font-weight:400; }
+
+/* 지난 일기 목록 — 카드마다 그날 그 종이색 */
+.lh{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:15px; color:var(--cream); margin:4px 0 10px; }
+.lh i{ font-style:normal; font-family:'EB Garamond',serif; font-size:13px; color:var(--mute); margin-left:6px; }
+.card{ display:block; border-radius:12px; padding:14px 16px; margin-bottom:10px; cursor:pointer;
+       background:var(--paper); color:var(--ink); border:1px solid var(--line2); }
+.card .d{ font-size:12.5px; color:var(--label); letter-spacing:.02em; }
+.card .h{ font-size:15.5px; line-height:1.6; margin-top:5px; word-break:keep-all; overflow:hidden;
+          display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.card .p{ font-size:12px; color:var(--muted); margin-top:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.more{ display:block; width:100%; margin:6px 0 0; padding:12px; border-radius:12px; border:1px solid var(--line); background:none; color:var(--mute); font-size:14px; cursor:pointer; }
+.empty{ text-align:center; color:var(--mute); font-size:13.5px; padding:30px 0; line-height:1.8; }
+
+/* 종이 — 쓰기 · 읽기가 같은 판 */
+.sheet{ margin:16px calc(-1 * var(--pad)) 0; padding:22px var(--pad) 26px; background:var(--paper); color:var(--ink); min-height:70vh; }
+.sheet .who{ font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.24em; color:var(--label); text-transform:uppercase; }
+.sheet .date{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:18px; margin-top:6px; }
+.sheet .sun{ font-size:12.5px; color:var(--muted); margin-top:6px; line-height:1.6; word-break:keep-all; }
+.sheet .sun b{ color:var(--accent); font-weight:400; }
+.sheet .rule{ height:1px; background:var(--line2); margin:16px 0 14px; }
+.sheet textarea{ display:block; width:100%; min-height:46vh; border:0; outline:none; resize:none; background:transparent; color:var(--ink);
+                 font-family:'Gowun Batang',serif; font-size:17px; line-height:2; padding:0; overflow:hidden; }
+.sheet .hint{ font-size:12.5px; color:var(--faint); margin-top:4px; }
+.sheet .body{ font-size:17px; line-height:2; white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word; }
+.sheet .foot{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; font-size:12px; color:var(--muted); }
+.sheet .foot .n{ font-family:'EB Garamond',serif; font-size:13px; }
+.sheet .edit{ font-size:13px; padding:8px 14px; border-radius:16px; border:1px solid var(--line2); background:transparent; color:var(--accent); cursor:pointer; }
+.nav{ display:flex; gap:8px; margin-top:14px; }
+.nav button{ flex:1; padding:12px 8px; border-radius:12px; border:1px solid var(--line); background:none; color:var(--mute); font-size:13.5px; cursor:pointer; }
+.nav button[disabled]{ opacity:.35; }
+.note{ text-align:center; font-size:12.5px; color:var(--mute); margin-top:12px; min-height:18px; }
+
+#toast{ position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%) translateY(20px);
+        max-width:88%; padding:11px 16px; border-radius:12px; background:rgba(201,169,97,.96); color:#1B1A24; font-size:13.5px;
+        line-height:1.6; text-align:center; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50; word-break:keep-all; }
+#toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <a class="back" id="toMenu" href="m.html">← 차림표로</a>
+    <button class="back" id="toList" style="display:none">← 나의 베스페르</button>
+    <span class="here" id="here">VESPER</span>
+    <button class="save" id="saveBtn">저장</button>
+  </div>
+  <div id="view"><div class="boot">저녁 창가를 여는 중입니다</div></div>
+</div>
+<div id="toast"></div>
+
+<script src="eg_geo.js"></script>
+<script src="stamp_press.js?v=0820a"></script>
+<script>
+(function(){
+  "use strict";
+  var SUPA_URL = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
+  var SUPA_KEY = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
+  var supa = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "eungyo-auth" } });
+  window.supa = supa;   /* mission.js 가 같은 손을 쓴다 */
+
+  /* 열두 벌 — vesper_room.js 와 같은 값(소로가 준 시안 그대로) */
+  var PALETTES = [
+    { paper:'#faf8f2', ink:'#464036', label:'#5c7a5f', accent:'#8a6d3b', muted:'#948b7a', faint:'#b3aa99', line:'#e6dfd0' },
+    { paper:'#fbf4ec', ink:'#4a3b32', label:'#b06a4a', accent:'#b0562f', muted:'#a08877', faint:'#c4b0a2', line:'#eeddce' },
+    { paper:'#f2f6f4', ink:'#37423e', label:'#4c7a6e', accent:'#3f6e62', muted:'#84968f', faint:'#a9b8b2', line:'#dbe6e1' },
+    { paper:'#f5f4f1', ink:'#33322e', label:'#6a675e', accent:'#4a4841', muted:'#8d8a80', faint:'#b2afa5', line:'#e2e0da' },
+    { paper:'#faf3f4', ink:'#463338', label:'#96566b', accent:'#8c4a60', muted:'#a1858d', faint:'#c2abb1', line:'#eedbdf' },
+    { paper:'#f2f5f9', ink:'#333c48', label:'#4a6684', accent:'#3d5a78', muted:'#84919f', faint:'#a9b4c1', line:'#dde4ec' },
+    { paper:'#fbf7e9', ink:'#45402c', label:'#8a7a2e', accent:'#7f6d21', muted:'#9c9377', faint:'#bfb69a', line:'#ece4c9' },
+    { paper:'#2e2a24', ink:'#e8e2d4', label:'#a4c0a7', accent:'#c9a961', muted:'#9d968a', faint:'#77716a', line:'#453f36' },
+    { paper:'#332a2e', ink:'#efe4e0', label:'#e0a68a', accent:'#d98d63', muted:'#a8969a', faint:'#7d7074', line:'#4a3f44' },
+    { paper:'#f4f7ee', ink:'#3c4632', label:'#5e7d43', accent:'#55703c', muted:'#8d9a7e', faint:'#aeb9a1', line:'#e0e7d3' },
+    { paper:'#ffffff', ink:'#3b3b3b', label:'#7a7a7a', accent:'#5a5a5a', muted:'#949494', faint:'#bcbcbc', line:'#e9e9e9' },
+    { paper:'#252b33', ink:'#dfe6ee', label:'#8fb0c9', accent:'#7ea3c2', muted:'#8b96a3', faint:'#68727e', line:'#3a424c' }
+  ];
+  function palNo(n){ return Math.max(1, Math.min(12, (n|0) || 1)); }
+  function palStyle(n){
+    var p = PALETTES[palNo(n) - 1];
+    return "--paper:" + p.paper + ";--ink:" + p.ink + ";--label:" + p.label + ";--accent:" + p.accent
+         + ";--muted:" + p.muted + ";--faint:" + p.faint + ";--line2:" + p.line;
+  }
+
+  var view = document.getElementById("view"), toMenu = document.getElementById("toMenu"),
+      toList = document.getElementById("toList"), here = document.getElementById("here"), saveBtn = document.getElementById("saveBtn");
+  var uid = null, nick = "", LIST = [], LIST_END = false, PAGE = 50;
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
+  function toast(m){ var t = document.getElementById("toast"); t.textContent = m; t.classList.add("on");
+    clearTimeout(toast.tm); toast.tm = setTimeout(function(){ t.classList.remove("on"); }, 2600); }
+  function rpc(fn, args){
+    return supa.rpc(fn, args || {}).then(function(r){ if (r.error) throw r.error; return r.data; });
+  }
+
+  /* ── 날짜 — 손님의 하루(기기 시각 기준 · vesper_room.js 와 같은 셈) ── */
+  var WDAY = ["일","월","화","수","목","금","토"];
+  function todayKey(){
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
+  }
+  function dayLabel(iso, seq){
+    var p = String(iso).split("-"), d = new Date(+p[0], +p[1]-1, +p[2]);
+    return p[0] + "년 " + (+p[1]) + "월 " + (+p[2]) + "일 " + WDAY[d.getDay()] + "요일" + (seq > 1 ? " (" + seq + ")" : "");
+  }
+  function fmSpan(sec){
+    sec = Math.round(sec || 0);
+    if (sec < 60) return sec + "초";
+    var m = Math.floor(sec / 60), s2 = sec % 60;
+    if (m < 60) return m + "분" + (s2 ? " " + s2 + "초" : "");
+    return Math.floor(m / 60) + "시간" + (m % 60 ? " " + (m % 60) + "분" : "");
+  }
+  function statLine(chars, sec){
+    if (!sec || sec < 20) return chars + "자";
+    return fmSpan(sec) + " · " + chars + "자 · 분당 " + Math.round(chars / sec * 60) + "자";
+  }
+
+  /* ── 지금 해가 지는 곳 ──
+     태양 직하점은 Cesium 없이 근사식으로(오차 1° 안쪽 — 1도 격자 지리 부품에는 넉넉하다).
+     sunLonAt 은 vesper_room.js 와 같은 식. 노트북 비행이 출발하는 자리(고도 −1°)를 같은 부품으로 고른다. */
+  function subsolar(){
+    var d = Date.now() / 86400000 + 2440587.5 - 2451545.0, R = Math.PI / 180;
+    var g = (357.529 + 0.98560028 * d) * R, q = 280.459 + 0.98564736 * d;
+    var L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * R, e = (23.439 - 0.00000036 * d) * R;
+    var ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+    var gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+    var lon = ((ra / R - gmst * 15) % 360 + 540) % 360 - 180;
+    return { lat: dec, lon: lon * R };
+  }
+  function sunLonAt(latDeg, elDeg){
+    var s = subsolar(), R = Math.PI / 180, f = latDeg * R, h = elDeg * R;
+    var c = (Math.sin(h) - Math.sin(f) * Math.sin(s.lat)) / (Math.cos(f) * Math.cos(s.lat));
+    if (c < -1 || c > 1) return null;
+    return (((s.lon + Math.acos(c)) / R) + 540) % 360 - 180;
+  }
+  var SUN = null;   /* { place, lat, lon } — 쓰기 화면을 열 때 한 번 정한다 */
+  function findSunset(){
+    try{
+      if (!window.EGGeo || !EGGeo.pickSunsetLand) return null;
+      var p = EGGeo.pickSunsetLand(sunLonAt, -1);
+      if (!p){   /* 일몰선이 통째로 바다인 날(하루의 약 8%) — 적도 근처 일몰선 위 대양 이름이라도 */
+        var lo = sunLonAt(0, -1); if (lo === null) return null;
+        p = { lat:0, lon:lo };
+      }
+      return { place: EGGeo.where(p.lat, p.lon), lat: +(+p.lat).toFixed(5), lon: +(+p.lon).toFixed(5) };
+    }catch(e){ return null; }
+  }
+
+  /* ── 받기 ─────────────────────────────────────────────── */
+  async function who(){
+    var r = await supa.auth.getUser(), u = r && r.data && r.data.user;
+    if (!u) return false;
+    uid = u.id;
+    try { var x = await supa.from("users").select("nickname").eq("id", uid).maybeSingle(); nick = (x.data && x.data.nickname) || ""; } catch(e){}
+    return true;
+  }
+  async function loadList(more){
+    var rows = await rpc("get_my_diary_list", { p_offset: more ? LIST_RAW : 0, p_limit: PAGE }).catch(function(){ return null; });
+    if (!rows) return false;
+    if (!more){ LIST = []; LIST_RAW = 0; }
+    LIST_RAW += rows.length;
+    LIST_END = rows.length < PAGE;
+    LIST = LIST.concat(rows.filter(function(r){ return r.status === "saved"; }));
+    return true;
+  }
+  var LIST_RAW = 0;
+
+  /* ── 경로 ───────────────────────────────────────────────
+     ""            나의 베스페르(목록)
+     #w            오늘 쓰기(쓰던 초안이 있으면 이어서)
+     #e-날짜-회     지난 한 편 고쳐 쓰기
+     #r-날짜-회     지난 한 편 읽기                                  */
+  var fromList = false;
+  function hashNow(){ return decodeURIComponent((location.hash || "").slice(1)); }
+  window.addEventListener("hashchange", function(){ leaveWrite().then(route); });
+  toList.addEventListener("click", function(){
+    if (fromList){ fromList = false; history.back(); return; }
+    history.replaceState(null, "", location.pathname + location.search);
+    leaveWrite().then(route);
+  });
+  function go(h){ fromList = true; location.hash = h; }
+  function route(){
+    var h = hashNow(), m;
+    window.scrollTo(0, 0);
+    if (h === "w") return showWrite(null);
+    if ((m = h.match(/^e-(\d{4}-\d{2}-\d{2})-(\d+)$/))) return showWrite({ day:m[1], seq:+m[2] });
+    if ((m = h.match(/^r-(\d{4}-\d{2}-\d{2})-(\d+)$/))) return showRead(m[1], +m[2]);
+    fromList = false; showList();
+  }
+  function chrome(mode, label){
+    toMenu.style.display = mode === "list" ? "" : "none";
+    toList.style.display = mode === "list" ? "none" : "";
+    saveBtn.style.display = mode === "write" ? "inline-block" : "none";
+    here.textContent = label;
+  }
+
+  /* ── 나의 베스페르 ─────────────────────────────────────── */
+  var TODAY_DRAFT = null;
+  async function showList(){
+    chrome("list", "VESPER");
+    document.title = "베스페르 · EG";
+    view.innerHTML = '<div class="boot">일기장을 펼치는 중입니다</div>';
+    var ok = await loadList(false);
+    var mine = await rpc("get_my_diary", { p_day: todayKey() }).catch(function(){ return []; });
+    TODAY_DRAFT = null; (mine || []).forEach(function(r){ if (r.status === "draft") TODAY_DRAFT = r; });
+    var savedToday = (mine || []).filter(function(r){ return r.status === "saved"; }).length;
+    var h = '<div class="ttl"><div class="la">VESPER · 저녁별</div><div class="ko">' + esc(nick ? nick + "의 베스페르" : "나의 베스페르") + '</div>'
+      + '<div class="sub">하루가 끝나고 무언가 적고 싶은 저녁에.<br>그날 해가 지던 곳의 이름을 달고 남습니다.</div></div>'
+      + '<button class="today" id="goWrite"><div class="k">' + (TODAY_DRAFT ? "✎ 쓰던 일기 이어 쓰기" : (savedToday ? "✎ 오늘 한 편 더 쓰기" : "✎ 오늘의 교양일기 쓰기")) + '</div>'
+      + '<div class="s">' + esc(dayLabel(todayKey(), TODAY_DRAFT ? TODAY_DRAFT.seq : savedToday + 1))
+      + (TODAY_DRAFT ? ' · 초안 ' + (TODAY_DRAFT.body || "").length + '자' : "") + '</div></button>';
+    if (!ok) h += '<div class="empty">지난 일기를 지금은 불러올 수 없습니다.</div>';
+    else if (!LIST.length) h += '<div class="empty">아직 저장한 일기가 없습니다.<br>오늘 저녁 첫 장을 열어 보세요.</div>';
+    else {
+      h += '<div class="lh">지난 일기<i>' + LIST.length + (LIST_END ? "" : "+") + '편</i></div>';
+      h += LIST.map(function(r){
+        return '<div class="card" style="' + palStyle(r.palette) + '" data-r="' + esc(r.wrote_on) + '-' + r.seq + '">'
+          + '<div class="d">' + esc(dayLabel(r.wrote_on, r.seq)) + '</div>'
+          + '<div class="h">' + esc(r.head || "") + '</div>'
+          + '<div class="p">' + esc([r.place, statLine(r.chars || 0, +r.write_sec || +r.span_sec || 0)].filter(Boolean).join(" · ")) + '</div></div>';
+      }).join("");
+      if (!LIST_END) h += '<button class="more" id="more">더 보기</button>';
+    }
+    view.innerHTML = h;
+  }
+
+  /* ── 한 편 읽기 ───────────────────────────────────────── */
+  async function showRead(day, seq){
+    chrome("read", "VESPER · 읽기");
+    view.innerHTML = '<div class="boot">펼치는 중입니다</div>';
+    var rows = await rpc("get_my_diary", { p_day: day }).catch(function(){ return null; });
+    var e = null; (rows || []).forEach(function(r){ if (+r.seq === seq) e = r; });
+    if (!e){ view.innerHTML = '<div class="boot">그 일기를 찾지 못했습니다.</div>'; return; }
+    document.title = dayLabel(day, seq) + " · 베스페르";
+    if (!LIST.length) await loadList(false);
+    var i = -1; LIST.forEach(function(r, k){ if (r.wrote_on === day && +r.seq === seq) i = k; });
+    var newer = i > 0 ? LIST[i-1] : null, older = (i >= 0 && i < LIST.length - 1) ? LIST[i+1] : null;
+    var sec = +e.write_sec || Math.max(0, (new Date(e.updated_at) - new Date(e.created_at)) / 1000);
+    view.innerHTML = '<div class="sheet" style="' + palStyle(e.palette) + '">'
+      + '<div class="who">' + esc(nick ? nick + " · VESPER" : "VESPER") + '</div>'
+      + '<div class="date">' + esc(dayLabel(day, seq)) + '</div>'
+      + (e.place ? '<div class="sun">해가 지던 곳 · <b>' + esc(e.place) + '</b></div>' : "")
+      + '<div class="rule"></div>'
+      + '<div class="body">' + esc(e.body || "") + '</div>'
+      + '<div class="foot"><span class="n">' + esc(statLine((e.body || "").length, sec)) + '</span>'
+      + '<button class="edit" data-e="' + esc(day) + '-' + seq + '">✎ 고쳐 쓰기</button></div></div>'
+      + '<div class="nav"><button data-r="' + (older ? esc(older.wrote_on) + "-" + older.seq : "") + '"' + (older ? "" : " disabled") + '>← 이전 편</button>'
+      + '<button data-r="' + (newer ? esc(newer.wrote_on) + "-" + newer.seq : "") + '"' + (newer ? "" : " disabled") + '>다음 편 →</button></div>';
+  }
+
+  /* ── 쓰기 ─────────────────────────────────────────────── */
+  var D = null;   /* { day, seq, palette, seed, seedText, viewing, dirty, saving, tmr } */
+  var WT = { sec:0, last:0 }, WT_GAP = 120;
+  function tick(){ var now = Date.now() / 1000; if (WT.last && now - WT.last < WT_GAP) WT.sec += now - WT.last; WT.last = now; }
+  async function showWrite(edit){
+    chrome("write", edit ? "VESPER · 고쳐 쓰기" : "VESPER · 오늘");
+    view.innerHTML = '<div class="boot">저녁 창가를 여는 중입니다</div>';
+    SUN = findSunset();
+    var day = edit ? edit.day : todayKey();
+    var jobs = [ rpc("get_my_diary", { p_day: day }).catch(function(){ return []; }) ];
+    if (!edit) jobs.push(rpc("get_diary_seed", {}).catch(function(){ return []; }));
+    var res = await Promise.all(jobs), rows = res[0] || [], seed = (res[1] || [])[0] || null;
+    D = { day:day, seq:1, palette:1, seed:null, seedText:"", viewing:null, dirty:false, saving:false, tmr:null };
+    WT = { sec:0, last:0 };
+    var body = "", place = SUN && SUN.place;
+    if (edit){
+      var e = null; rows.forEach(function(r){ if (+r.seq === edit.seq) e = r; });
+      if (!e){ view.innerHTML = '<div class="boot">그 일기를 찾지 못했습니다.</div>'; return; }
+      D.seq = +e.seq; D.palette = palNo(e.palette); D.seed = e.seed_id; D.viewing = { day:day, seq:+e.seq };
+      body = e.body || ""; place = e.place || place;
+      WT.sec = +e.write_sec || 0;
+    } else {
+      var open = null; rows.forEach(function(r){ if (r.status === "draft") open = r; });
+      if (open){
+        D.seq = +open.seq; D.palette = palNo(open.palette); D.seed = open.seed_id; body = open.body || ""; WT.sec = +open.write_sec || 0;
+      } else {
+        D.seq = rows.length + 1; D.palette = 1 + Math.floor(Math.random() * 12);   /* 태어날 때 한 번 */
+        D.seed = seed ? seed.id : null; D.seedText = seed ? (seed.line || "") : ""; body = D.seedText;
+      }
+    }
+    document.title = dayLabel(D.day, D.seq) + " · 베스페르";
+    view.innerHTML = '<div class="sheet" style="' + palStyle(D.palette) + '">'
+      + '<div class="who">' + esc(nick ? nick + " · VESPER" : "VESPER") + '</div>'
+      + '<div class="date">' + esc(dayLabel(D.day, D.seq)) + '</div>'
+      + (place ? '<div class="sun">' + (D.viewing ? "해가 지던 곳" : "지금 해가 지는 곳") + ' · <b>' + esc(place) + '</b></div>' : "")
+      + '<div class="rule"></div>'
+      + '<textarea id="dBody" spellcheck="false" placeholder="오늘을 적어 보세요"></textarea>'
+      + '<div class="hint" id="dHint" style="display:none">첫 문장은 오늘의 씨앗입니다. 이어서 써 보세요.</div>'
+      + '<div class="foot"><span class="n" id="dCount"></span><span id="dState"></span></div></div>'
+      + '<div class="note">교양일기는 쓴 사람만 봅니다. 손을 멈추면 조용히 초안으로 남습니다.</div>';
+    var ta = document.getElementById("dBody");
+    ta.value = body; grow(); paint();
+    ta.addEventListener("input", function(){
+      tick(); D.dirty = true; grow(); paint();
+      clearTimeout(D.tmr);
+      D.tmr = setTimeout(function(){ if (D && D.dirty) save(D.viewing ? "saved" : "draft"); }, 2500);
+    });
+  }
+  function grow(){ var ta = document.getElementById("dBody"); if (!ta) return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 200) + "px"; }
+  function wroteAnything(){
+    var ta = document.getElementById("dBody"); if (!ta) return false;
+    var v = ta.value; if (D.seedText && v.indexOf(D.seedText) === 0) v = v.slice(D.seedText.length);
+    return v.trim().length > 0;
+  }
+  function paint(){
+    var ta = document.getElementById("dBody"); if (!ta) return;
+    document.getElementById("dCount").textContent = ta.value.length + "자";
+    document.getElementById("dHint").style.display = (D.seedText && ta.value === D.seedText) ? "" : "none";
+  }
+  function state(t){ var s = document.getElementById("dState"); if (s) s.textContent = t || ""; }
+  function save(status){
+    var ta = document.getElementById("dBody");
+    if (!D || !ta || D.saving) return Promise.resolve(false);
+    if (status === "saved" && !wroteAnything()){ toast("아직 쓴 글이 없습니다"); return Promise.resolve(false); }
+    if (status === "draft" && !wroteAnything()) return Promise.resolve(false);   /* 씨앗만 있는 빈 초안은 남기지 않는다 */
+    D.saving = true; saveBtn.disabled = true;
+    var body = ta.value, place = SUN, keep = D;
+    return rpc("save_my_diary", { p_wrote_on:keep.day, p_seq:keep.seq, p_body:body, p_palette:keep.palette, p_status:status,
+        p_seed_id:keep.seed, p_place: keep.viewing ? null : (place && place.place) || null,
+        p_lat: keep.viewing ? null : (place && place.lat), p_lon: keep.viewing ? null : (place && place.lon),
+        p_alt_km:null, p_dist_km:null, p_write_sec:Math.round(WT.sec) })
+      .then(function(){
+        keep.dirty = false;
+        state(status === "saved" ? "저장했습니다" : "초안으로 남김");
+        if (status === "saved"){
+          toast("저장했습니다");
+          offerStamp(body);
+          /* ⭐ 1126 — EG탐험대 14 「해 지는 곳」. 저장하면 미션 카드에 묻는다(판정은 서버) */
+          if (window.egMission && egMission.check) setTimeout(function(){ try { egMission.check(); } catch(e){} }, 1200);
+          LIST = [];   /* 목록은 다시 받는다 */
+        }
+        return true;
+      })
+      .catch(function(e){
+        console.warn("[EG베스페르] 저장 실패:", e && e.message);
+        state(/JWT|auth|401/i.test(String(e && e.message)) ? "로그인이 필요합니다" : "저장하지 못했습니다");
+        return false;
+      })
+      .then(function(ok){ keep.saving = false; saveBtn.disabled = false; return ok; });
+  }
+  /* 도장은 놓기만 — 각인은 그 글의 첫 줄(서버가 고른다). 날짜는 수첩이 붙인다 */
+  function offerStamp(body){
+    if (!window.EGStamp) return;
+    rpc("diary_first_line", { p_body: body }).catch(function(){ return null; }).then(function(line){
+      try { EGStamp.offer({ supa: supa, area: "vesper", kind: "ves_scribere", inscription: line || null, bottom: 96 }); } catch(e){}
+    });
+  }
+  /* 쓰기 화면을 떠날 때 — 쓰던 것이 있으면 남기고 간다(지난 일기 고치는 중이면 saved 로) */
+  function leaveWrite(){
+    if (!D || !D.dirty){ D = null; return Promise.resolve(); }
+    clearTimeout(D.tmr);
+    var p = save(D.viewing ? "saved" : "draft");
+    return p.then(function(){ D = null; });
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "hidden" && D && D.dirty){ clearTimeout(D.tmr); save(D.viewing ? "saved" : "draft"); }
+  });
+  saveBtn.addEventListener("click", function(){
+    if (!D) return;
+    clearTimeout(D.tmr);
+    save("saved").then(function(ok){
+      if (!ok || D === null) return;
+      /* 오늘 쓰기였으면 저장한 그 편은 이제 「고쳐 쓰기」 자리 — 계속 다듬어도 saved 로 남는다 */
+      if (!D.viewing){ D.viewing = { day:D.day, seq:D.seq }; D.seedText = ""; paint(); }
+    });
+  });
+
+  /* ── 손 ───────────────────────────────────────────────── */
+  view.addEventListener("click", function(e){
+    var t = e.target.closest("#goWrite,[data-r],[data-e],#more"); if (!t) return;
+    if (t.id === "goWrite") return go("w");
+    if (t.id === "more"){ t.disabled = true; loadList(true).then(showList); return; }
+    if (t.dataset.e) return location.replace("#e-" + t.dataset.e);
+    if (t.dataset.r){ if (t.disabled) return; return (hashNow().indexOf("r-") === 0 ? location.replace("#r-" + t.dataset.r) : go("r-" + t.dataset.r)); }
+  });
+  window.addEventListener("pageshow", function(e){ if (e.persisted) route(); });
+
+  who().then(function(ok){
+    if (!ok){
+      chrome("list", "VESPER");
+      view.innerHTML = '<div class="boot">베스페르는 로그인한 뒤에 열립니다.<br><a href="m.html">차림표에서 로그인하기</a></div>';
+      return;
+    }
+    route();
+  }).catch(function(err){
+    console.warn("[EG베스페르] 열지 못했습니다:", err && err.message);
+    view.innerHTML = '<div class="boot">베스페르를 열지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</div>';
+  });
+})();
+</script>
+<script src="mission.js?v=1209a"></script>
+<script>if (window.egMission) egMission.init({});</script>
+</body>
+</html>
