@@ -1584,6 +1584,39 @@ body.eg-rec .sl-music .lm-dock{ opacity:0; pointer-events:none; }
 .floor-content[data-floor="1"] .g1-zoom-cap b{ font-size:16px; font-weight:600; }
 .floor-content[data-floor="1"] .g1-zoom-cap span{ font-size:12px; opacity:.7; margin-left:9px; font-style:italic; }
 
+/* ══ 1209 소로 — 폰 거실 「그림은 벽에 그대로, 손은 아래로」 ══════════════════════
+   ① 엘리베이터 판을 가로로 눕혀 방 그림 아래 띠로(← EG UNIVERSE 와 ♪ · ⋮ 사이) — 방을 가리는 것이 없다
+   ② 명패 글씨 1.5배 · ③ 글귀는 넓게 넉 줄까지, 누르면 종이 · ④ 꽃 줄은 높이 1.7배(tickBox) + 글씨 조금 더
+   ⑤ 이야기 종이는 아래에서 올라오는 판으로. 노트북은 그대로(세로 폰에만).
+   ⚠ 엘리베이터는 .floor 에 층과 나란히 사는 물건이라 :has 로 1층일 때만 고른다(2~4층은 다음 차례). */
+@media (max-width:700px) and (orientation:portrait){
+  .floor:has(> .floor-content[data-floor="1"]) > .room-elevator{
+    top:var(--dock-t, 92.6%) !important; right:62px !important; left:auto !important; transform:translateY(-50%) !important;
+    flex-direction:row; padding:6px 10px; border-radius:24px; }
+  .floor:has(> .floor-content[data-floor="1"]) > .room-elevator .lift-rows{ flex-direction:row-reverse; gap:7px; }
+  .floor:has(> .floor-content[data-floor="1"]) > .room-elevator .lift{ width:30px; height:30px; font-size:12px; }
+  .floor:has(> .floor-content[data-floor="1"]) > .room-elevator .lift-sep,
+  .floor:has(> .floor-content[data-floor="1"]) > .room-elevator .lift-lamp{ display:none; }
+  .floor-content[data-floor="1"] .sl-dock{ right:14px !important; }
+  .floor-content[data-floor="1"] .sl-plaque{ font-size:1.5em; }
+  .floor-content[data-floor="1"] .sl-plaque .p-voice{ padding:.35em .2em; }
+  .floor-content[data-floor="1"] .sl-mw{ width:86% !important; }
+  .floor-content[data-floor="1"] .sl-mw.can-open{ pointer-events:auto; cursor:pointer; }
+  .floor-content[data-floor="1"] .sl-mw-nick{ margin-bottom:.35em; }
+  .floor-content[data-floor="1"] .sl-mw-title{ margin-bottom:.55em; }
+  .floor-content[data-floor="1"] .sl-mw-sig{ margin-top:.6em; }
+  .floor-content[data-floor="1"] .sl-mw-body{ line-height:1.6; max-width:none; flex-shrink:0;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
+  .floor-content[data-floor="1"] .sl-tick-chip{ font-size:.72em; }
+  .floor-content[data-floor="1"] .sl-tick-chip img{ height:2.2em; }
+  /* ⚠ 바탕 규칙이 이 블록보다 아래에 있어 html body 를 붙여 세게 한다 */
+  html body .floor-content[data-floor="1"] .g1-note{ align-items:flex-end; padding:0; }
+  html body .floor-content[data-floor="1"] .g1-note-sheet{ width:100%; max-height:82vh; border-radius:16px 16px 0 0;
+    padding:26px 22px calc(env(safe-area-inset-bottom) + 86px); }   /* 맨 아래 ← EG UNIVERSE 칩에 안 가리게 */
+  html body .floor-content[data-floor="1"] .g1-note-body{ font-size:15.5px; line-height:1.85; }
+}
+.floor-content[data-floor="1"] .g1-note-edit{ display:block; margin:22px auto 0; padding:11px 22px; border-radius:20px;
+  border:1px solid rgba(90,58,24,.4); background:rgba(90,58,24,.08); color:#5a3a18; font:inherit; font-size:14px; cursor:pointer; }
 .floor-content[data-floor="1"] .g1-note{
   position:absolute; inset:0; z-index:61; display:flex; align-items:center; justify-content:center;
   padding:24px; background:rgba(8,5,6,.72);
@@ -3424,9 +3457,12 @@ const Salon = (() => {
   function hide(id){ const el=document.getElementById(id); if(el) el.hidden = true; }
 
   /* 글자 크기는 무대 폭을 따라간다 — 폰에서도 노트북에서도 벽에 대한 비율이 같다 */
+  /* ⭐ 1209 소로 — 폰 거실. 노트북 비율(폭 × 0.0182)을 폰에 그대로 쓰면 바탕 글씨가 9px로 바닥에 붙어
+     글귀 8px · 명패 5px 개미 글씨가 됐다. 세로 폰에서는 바탕을 13~16px 로 올린다(벽 비율보다 읽힘이 먼저). */
+  function isPhone(){ try{ return matchMedia('(max-width:700px) and (orientation:portrait)').matches; }catch(e){ return false; } }
   function fitType(stage){
     const w = stage.clientWidth || 900;
-    stage.style.fontSize = Math.max(9, w * 0.0182) + 'px';
+    stage.style.fontSize = (isPhone() ? Math.min(16, Math.max(13, w * 0.035)) : Math.max(9, w * 0.0182)) + 'px';
   }
 
   /* ─────────────────────────────────────────────────────────────
@@ -3444,11 +3480,15 @@ const Salon = (() => {
   }
   function quoteBox(){
     const w = band();
+    /* 폰 — 글씨가 커진 만큼 천장 쪽 여백으로 3%p 올리고 2%p 늘린다(그림 위 끝은 그대로) */
+    if (isPhone()) return { top:w.top + K.quoteTop - 3, h:K.quoteH + 2 };
     return { top:w.top + K.quoteTop, h:K.quoteH };
   }
   function tickBox(){
     const w = band();
-    return { top:w.bot - K.tickH - K.tickDrop, h:K.tickH, w:K.tickW };
+    /* 폰 — 꽃 줄을 1.7배로. 바닥선(콘솔 상판)은 그대로라 위로만 자란다. 글자는 sizeTick 이 높이에서 뽑는다 */
+    const h = K.tickH * (isPhone() ? 1.7 : 1);
+    return { top:w.bot - h - K.tickDrop, h, w:K.tickW };
   }
 
   /* 그 시간대가 아직 안 구워졌으면 낮으로 물러선다. 낮마저 없으면 CSS 그라데이션.
@@ -3584,7 +3624,16 @@ const Salon = (() => {
     wrap.className = 'sl-art';
     wrap.style.cssText = `left:${x}%; top:${a.top}%; height:${a.h}%;`;
     wrap.innerHTML = `<img src="${item.img}" alt="${esc2(item.name)}"><div class="sl-h"></div>`;
-    wrap.onclick = ()=> { if (!EDITING) openZoom(item); };
+    wrap.onclick = ()=> { if (wrap._swiped){ wrap._swiped = false; return; } if (!EDITING) openZoom(item); };
+    /* ⭐ 1209 — 폰: 아카이브가 열려 있으면 그림을 옆으로 밀어 다음 소장작으로 */
+    if (ARCH_OPEN && ARTS.length > 1 && !EDITING){
+      let sx = 0, sy = 0;
+      wrap.addEventListener('touchstart', (e)=>{ const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive:true });
+      wrap.addEventListener('touchend', (e)=>{
+        const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3){ wrap._swiped = true; stepArt(stage, dx < 0 ? 1 : -1); }
+      }, { passive:true });
+    }
     if (ARCH_OPEN && ARTS.length > 1 && !EDITING){
       const nav = (cls, d, label)=>{
         const b = document.createElement('div');
@@ -3986,6 +4035,8 @@ const Salon = (() => {
       mw.innerHTML = inner + '<div class="sl-h"></div>';
       stage.appendChild(mw);
       if (EDITING) armQuote(stage, mw);
+      /* ⭐ 1209 — 폰: 벽에는 넉 줄까지, 누르면 아래에서 종이가 올라와 전부 크게(내 집이면 고쳐 쓰기도) */
+      else if (isPhone() && has){ mw.classList.add('can-open'); mw.onclick = (e)=>{ e.stopPropagation(); openBoardNote(w); }; }
     }
 
     if (traces.length){
@@ -4964,6 +5015,18 @@ const Salon = (() => {
 
   /* 카리의 4겹 — 앎·사유·연결·큐레이션. scene은 시적 표지라 맨 위에 따로. */
   const LAYER_KO = { knowledge:'앎', thought:'사유', connection:'연결', curation:'큐레이션' };
+  function openBoardNote(w){
+    document.getElementById('sl-note-head').innerHTML =
+      (w.nickname ? `<div class="g1-note-a" style="font-style:normal;letter-spacing:.24em">${esc2(String(w.nickname).toUpperCase())}</div>` : '')
+      + `<div class="g1-note-t">${esc2(w.title || '벽의 글귀')}</div>`;
+    document.getElementById('sl-note-body').innerHTML =
+      `<div style="white-space:pre-wrap;font-size:17px;line-height:1.95">${esc2(w.body || '')}</div>`
+      + (w.signature ? `<div style="margin-top:16px;font-style:italic;opacity:.72">— ${esc2(w.signature)}</div>` : '')
+      + (MINE ? `<button type="button" class="g1-note-edit" id="sl-note-edit">✎ 글귀 고치기</button>` : '');
+    const ed = document.getElementById('sl-note-edit');
+    if (ed) ed.onclick = ()=>{ document.getElementById('sl-note').hidden = true; openWrite(); };
+    document.getElementById('sl-note').hidden = false;
+  }
   function openNote(a){
     document.getElementById('sl-note-head').innerHTML =
       `<div class="g1-note-t">${esc2(a.name)}</div><div class="g1-note-a">${esc2(a.artist)}</div>`;
