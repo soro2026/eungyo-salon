@@ -118,6 +118,13 @@ body.dim .amuse{background:linear-gradient(180deg,rgba(255,240,208,.3),rgba(255,
 .a-em.me{filter:drop-shadow(0 0 7px rgba(168,128,47,.55))}
 .a-team{justify-self:center;font-weight:600;font-size:16px;letter-spacing:.09em}
 .a-team.me{color:var(--gold)}
+.a-next:empty{display:none}
+.a-next{margin-top:10px;padding-top:12px;border-top:1px dashed rgba(168,128,47,.35);display:flex;flex-direction:column;align-items:center;gap:6px}
+.a-next .n-lab{font-size:10.5px;letter-spacing:.16em;color:var(--soft);opacity:.8}
+.a-next .n-row{display:flex;align-items:center;gap:10px}
+.a-next .a-em,.a-next .a-team{width:30px;height:30px;font-size:11px}
+.a-next .n-vs{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:13px;color:var(--soft)}
+.a-next .n-when{font-size:12.5px;color:var(--soft)}
 .a-vs > .a-mid:only-child{grid-column:1 / -1;text-align:center} /* 1209 — 글 한 줄만 설 때 가운데로 */
 .a-mid{justify-self:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:var(--soft);opacity:.8;padding:0 12px}
 .a-clock{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:15px;letter-spacing:.2em;color:var(--gold);opacity:.95;margin-top:14px;min-height:19px}
@@ -383,9 +390,11 @@ function render(){
   var h = "";
   h += '<div class="mest">EG UNIVERSE</div><div class="mdate">'+dstamp()+'</div>';
 
-  /* 아뮈즈부슈 — 대진과 시계만. 소리치지 않는다. */
-  h += '<div class="amuse" id="amuse"><div class="a-fr">Amuse-bouche</div><div class="a-ko">아뮈즈부슈</div>'
+  /* 아뮈즈부슈 — 대진과 시계만. 소리치지 않는다.
+     ⭐ 1209 소로 — 맨 위에서 걷어 EG스타디움 줄 바로 아래로. 경기 없는 날엔 아래에 다음 경기 한 줄(aNext). */
+  var AMUSE = '<div class="amuse" id="amuse"><div class="a-fr">Amuse-bouche</div><div class="a-ko">아뮈즈부슈</div>'
      +   '<div class="a-vs" id="aVs"><span class="a-mid">오늘의 대진을 부르는 중</span></div>'
+     +   '<div class="a-next" id="aNext"></div>'
      +   '<div class="a-clock" id="aClock"></div></div>';
 
   SECTIONS.forEach(function(s){
@@ -413,6 +422,7 @@ function render(){
         h += '</div>';
       }
       h += '</div>';
+      if (k === "stadium") h += AMUSE;
       if (u.after === "hr") h += '<div class="hr"></div>';
     });
     h += '</div>';
@@ -547,6 +557,26 @@ function wireEmblemFallback(box){
    그러니 raw fetch에 SUPA_KEY를 얹으면 auth.uid()가 NULL이 되어 0건이 온다.
    supa.from(...)을 쓰면 로그인한 손님의 토큰이 자동으로 실린다.
    (popup_orgs·palais_orgs는 read all이라 raw fetch로도 읽힌다 — 그쪽은 그대로 둔다.) */
+/* ⭐ 1209 소로 — 경기 없는 날, 안내 아래 자그맣게 다음 경기(엠블럼 둘 · 날짜 · 홈/원정) */
+async function loadNext(){
+  var box = document.getElementById("aNext"); if (!box) return;
+  try{
+    var r = await supa.from("matches")
+      .select("match_date,home_team,away_team")
+      .gt("match_date", today()).eq("is_my_game", true)
+      .order("match_date", { ascending:true }).limit(1);
+    if (r.error || !r.data || !r.data.length) return;
+    var n = r.data[0], mine = "soro";
+    var opp = (n.home_team === mine) ? n.away_team : n.home_team;
+    var home = (n.home_team === mine);
+    var d = String(n.match_date).split("-"), dt = new Date(+d[0], +d[1]-1, +d[2]);
+    box.innerHTML = '<span class="n-lab">다음 경기</span>'
+      + '<span class="n-row">' + emblem(mine, true) + '<span class="n-vs">vs</span>' + emblem(opp, false) + '</span>'
+      + '<span class="n-when">' + (+d[1]) + '월 ' + (+d[2]) + '일(' + DOW[dt.getDay()] + ') · ' + esc(teamName(opp)) + ' · ' + (home ? '홈' : '원정') + '</span>';
+    wireEmblemFallback(box);
+  }catch(e){}
+}
+
 async function loadMatch(){
   var vs = document.getElementById("aVs");
 
@@ -566,6 +596,7 @@ async function loadMatch(){
     /* 1209 — 경기는 화 · 목. 그 밖의 날에 「곧 열립니다」라 하지 않는다 (시범경기 주간은 스타디움이 안다) */
     var dw = egSky.parts().dow;
     vs.innerHTML = '<span class="a-mid">' + ((dw === 2 || dw === 4) ? '오늘 경기는 곧 열립니다' : '오늘은 경기가 없는 날입니다') + '</span>';
+    loadNext();
     return;
   }
 
