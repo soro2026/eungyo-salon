@@ -604,6 +604,24 @@ async function loadMatch(){
 
   if (!m){
     /* 1209 — 경기는 화 · 목. 그 밖의 날에 「곧 열립니다」라 하지 않는다 (시범경기 주간은 스타디움이 안다) */
+    /* 1209 소로 — 시범경기 중(시즌 시작일 2099-12-29 보류)이면 요일 상관없이 매일 한 판 · 다섯 판이면 졸업 */
+    var pre = false, played = 0;
+    try{
+      var sn = await supa.from("seasons").select("start_date").eq("status","active")
+        .order("start_date", { ascending:false }).limit(1);
+      pre = !!(sn.data && sn.data.length && sn.data[0].start_date === "2099-12-29");
+      if (pre){
+        var dn = await supa.from("matches").select("id", { count:"exact", head:true })
+          .eq("week_num", 0).eq("is_my_game", true).eq("status", "completed");
+        played = dn.count || 0;
+      }
+    }catch(e){}
+    if (pre){
+      vs.innerHTML = '<span class="a-mid">오늘의 시범경기가 기다립니다</span>';
+      var nb = document.getElementById("aNext");
+      if (nb) nb.innerHTML = '<span class="n-lab">시범경기</span><span class="n-when">' + played + '판 / 5판 · 다섯 판을 마치면 루키리그로</span>';
+      return;
+    }
     var dw = egSky.parts().dow;
     vs.innerHTML = '<span class="a-mid">' + ((dw === 2 || dw === 4) ? '오늘 경기는 곧 열립니다' : '오늘은 경기가 없는 날입니다') + '</span>';
     loadNext();
