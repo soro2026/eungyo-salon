@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1f1d">
+<title>EG인문학 포럼 · 상영표</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   m_forum.html — 모바일 EG · 인문학 포럼 상영표 (1209 소로 · 벤대끼님 요청)
+   ⭐ 지구 · 대문 · 무대 없이 목록에서 바로 영상으로.
+     차 안 · 운동 중에 듣는 분을 위해 「유튜브 앱에서 듣기」 줄을 함께 둔다
+     (브라우저 안 재생은 화면이 꺼지면 멈추기 쉽다).
+   ⭐ 목록은 palais_films(status=active) — 행 하나가 영상 하나. 늘리면 저절로 늘어난다.
+     제목은 앱 전당과 같은 길(유튜브 oEmbed)로 그때그때 받아 온다.
+   ══════════════════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-height:100vh;
+  padding:calc(env(safe-area-inset-top) + 18px) 0 calc(env(safe-area-inset-bottom) + 40px)}
+#paper{width:92%;max-width:520px;margin:0 auto;background:#f6f0e2;border-radius:6px;
+  padding:22px 18px 26px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.back{font-size:14px;color:#6b5a3e;text-decoration:none;padding:6px 2px}
+.ttl{text-align:center;margin:6px 0 4px}
+.ttl .fr{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:#8a7350;letter-spacing:.06em}
+.ttl .ko{font-size:21px;font-weight:600;margin-top:2px}
+.lead{font-size:13.5px;line-height:1.75;color:#5c4d36;text-align:center;margin:10px 4px 18px}
+.film{border-top:1px solid #dccfb3;padding:14px 2px}
+.film:last-child{border-bottom:1px solid #dccfb3}
+.row{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.num{font-family:'Cormorant Garamond',serif;font-size:18px;color:#a08455;min-width:26px;text-align:right;line-height:1.4}
+.meta{flex:1;min-width:0}
+.name{font-size:15px;line-height:1.55;font-weight:500;word-break:keep-all}
+.star{font-size:12.5px;color:#8a7350;margin-top:3px}
+.play{font-size:13px;color:#0d1f1d;background:#e7dcc2;border-radius:16px;padding:5px 11px;white-space:nowrap;margin-top:2px}
+.film.open .play{background:#0d1f1d;color:#f6f0e2}
+.box{display:none;margin-top:12px}
+.film.open .box{display:block}
+.frame{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:4px;overflow:hidden}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.app{display:block;text-align:center;margin-top:10px;font-size:14px;color:#0d1f1d;text-decoration:none;
+  border:1px solid #b9a77f;border-radius:20px;padding:9px 0}
+.empty{text-align:center;color:#8a7350;font-size:14px;padding:30px 0}
+</style>
+</head>
+<body>
+<div id="paper">
+  <div class="top"><a class="back" href="m.html">← 차림표로</a></div>
+  <div class="ttl"><div class="fr">Liberal Arts Forum</div><div class="ko">EG인문학 포럼</div></div>
+  <div class="lead">강연을 누르면 바로 열립니다.<br>차 안이나 운동 중에는 「유튜브 앱에서 듣기」로 들으시면<br>화면이 꺼져도 이어 듣기 좋습니다.</div>
+  <div id="list"><div class="empty">상영표를 불러오는 중…</div></div>
+</div>
+<script>
+(function(){
+  var SUPA_URL = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
+  var SUPA_KEY = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
+  var list = document.getElementById("list");
+
+  function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  function render(films){
+    if (!films.length){ list.innerHTML = '<div class="empty">지금 걸린 강연이 없습니다.</div>'; return; }
+    list.innerHTML = films.map(function(f, i){
+      var t = Number(f.start_seconds) || 0;
+      return '<div class="film" data-v="'+esc(f.video_id)+'" data-t="'+t+'">'
+        +   '<div class="row">'
+        +     '<div class="num">'+(i+1)+'</div>'
+        +     '<div class="meta"><div class="name" data-name>'+esc(f.name || "…")+'</div>'
+        +       (f.star_name ? '<div class="star">✦ '+esc(f.star_name)+'</div>' : '')
+        +     '</div>'
+        +     '<div class="play">듣기</div>'
+        +   '</div>'
+        +   '<div class="box">'
+        +     '<div class="frame"></div>'
+        +     '<a class="app" href="https://youtu.be/'+esc(f.video_id)+(t ? '?t='+t : '')+'" target="_blank" rel="noopener">유튜브 앱에서 듣기</a>'
+        +   '</div>'
+        + '</div>';
+    }).join("");
+
+    /* 제목 — 이름 칸이 비어 있으면 유튜브에서 받아 온다 (앱 전당과 같은 길) */
+    films.forEach(function(f, i){
+      if (f.name || !f.video_id) return;
+      fetch("https://www.youtube.com/oembed?url=https%3A//www.youtube.com/watch%3Fv%3D" + f.video_id + "&format=json")
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){
+          var el = list.querySelectorAll("[data-name]")[i];
+          if (el && j && j.title) el.textContent = j.title;
+        }).catch(function(){});
+    });
+  }
+
+  list.addEventListener("click", function(e){
+    if (e.target.closest(".app")) return;               /* 앱 링크는 그대로 */
+    var row = e.target.closest(".row"); if (!row) return;
+    var film = row.parentNode;
+    var wasOpen = film.classList.contains("open");
+    /* 한 번에 한 편만 — 다른 편을 열면 앞의 영상은 멈춘다 */
+    list.querySelectorAll(".film.open").forEach(function(o){
+      o.classList.remove("open"); o.querySelector(".frame").innerHTML = "";
+      o.querySelector(".play").textContent = "듣기";
+    });
+    if (wasOpen) return;
+    var v = film.getAttribute("data-v"), t = film.getAttribute("data-t");
+    film.classList.add("open");
+    film.querySelector(".play").textContent = "닫기";
+    film.querySelector(".frame").innerHTML =
+      '<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(v)+'?autoplay=1&playsinline=1&rel=0&start='+(Number(t)||0)+'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    film.scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+
+  fetch(SUPA_URL + "/rest/v1/palais_films?select=id,name,star_name,video_id,start_seconds&status=eq.active&order=sort.asc,id.asc",
+        { headers:{ apikey:SUPA_KEY, Authorization:"Bearer " + SUPA_KEY } })
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(rows){ render(Array.isArray(rows) ? rows : []); })
+    .catch(function(e){
+      console.warn("[EG] 상영표를 못 받았습니다:", e && e.message);
+      list.innerHTML = '<div class="empty">상영표를 불러오지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</div>';
+    });
+})();
+</script>
+</body>
+</html>
