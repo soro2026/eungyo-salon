@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110D">
+<title>오늘의 음악관 · EG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   m_concert.html — 모바일 EG · 오늘의 음악관 (1209 소로)
+   ⭐ 미술관 폰 판(m_galerie.html)과 같은 틀 — 다섯 홀 → 그 홀의 오늘 곡 한 편.
+   ⭐ 곡 화면 차례(1209 소로) — ① 설명 듣기(낭독) ② 연주 영상 ③ 설명 글(4겹).
+     백서 Ⅳ-3 「아는 사람의 목소리가 먼저」를 귀로 지키고, 영상은 위로 올려 손이 덜 가게.
+   ⭐ 영상은 「가로로 크게 보기」 — 안드로이드는 전체 화면 + 가로 고정,
+     아이폰(요소 전체 화면이 안 됨)은 화면 가득 덮고 세로일 때 영상을 90도 돌려 세운다.
+     ⚠ 영상 iframe 은 옮기지 않는다(DOM 에서 옮기면 다시 받는다) — 감싼 칸의 모양만 바꾼다.
+   ⭐ 낭독과 연주는 한 번에 하나 — 연주 중에 설명을 누르면 곡이 잦아들어 멈추고,
+     설명이 끝나면 그 자리에서 다시 흐른다(concert.html 0807과 같은 약속).
+     설명 중에 손님이 곡을 틀면 설명이 물러난다.
+   ⭐ 홀 · 곡은 노트북과 한 벌 — terra_pins(kind=concert) · heritage_items(record · active · id 차례).
+   ⚠⚠ 로테이션 공식이 사는 곳이 하나 더 늘었다(concert.html · terra concertGate … + 이 파일).
+     공식을 바꾸는 날에는 전수 grep 후 함께 고칠 것 —
+        오늘의 곡 = songs[ (KST날수 + floor(hall_no × N ÷ H)) mod N ]   H = 홀 전체 · songs = id 오름차순
+        오늘의 홀(도장 당번) = halls[ KST날수 mod H ]                     halls = sort 차례
+   ⚠ 빼는 것 — 정문 → 암전 → 공연장 연출 · 유리막 · 스크린 좌표 편집기(살롱지기).
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{ --paper:#F8F4EB; --ink:#1A1916; --ash:#8B8478; --soft:#5C5446; --navy:#16243D; --gold:#D8A836;
+       --brown:#8A6414; --line:rgba(26,25,22,.10); --pad:18px; }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html,body{ margin:0; padding:0; background:#0B0C10; }
+body{ font-family:'Gowun Batang',serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
+body.landing{ overflow:hidden; }
+a{ color:inherit; text-decoration:none; }
+button{ font-family:inherit; color:inherit; }
+#paper{ max-width:640px; margin:0 auto; background:var(--paper); min-height:100vh; min-height:100dvh;
+        padding-bottom:calc(env(safe-area-inset-bottom) + 40px); }
+#bar{ position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; min-height:46px;
+      padding:calc(env(safe-area-inset-top) + 4px) 14px 4px; background:rgba(248,244,235,.96);
+      -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+#bar .back{ font-size:14px; color:var(--brown); padding:8px 2px; background:none; border:0; cursor:pointer; white-space:nowrap; }
+#bar .here{ flex:1; min-width:0; text-align:right; font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.18em;
+            color:var(--ash); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#view{ padding:0 var(--pad); }
+.boot{ padding:110px 10px; text-align:center; color:var(--ash); font-size:14px; letter-spacing:.08em; line-height:1.9; }
+
+.ttl{ text-align:center; margin:26px 0 18px; }
+.ttl .la{ font-family:'EB Garamond',serif; font-size:11.5px; letter-spacing:.34em; text-indent:.34em; color:var(--brown); }
+.ttl .ko{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:24px; letter-spacing:.04em; margin-top:8px; }
+.ttl .sub{ font-size:13px; color:var(--soft); margin-top:9px; line-height:1.7; word-break:keep-all; }
+
+/* 다섯 홀 (첫 화면 카드 · 곡 화면 머리띠가 같은 모양) */
+.hall{ display:block; position:relative; border-radius:16px; overflow:hidden; margin-bottom:14px; background:#2A251E;
+       box-shadow:0 8px 22px -14px rgba(0,0,0,.55); }
+.hall[data-hall]{ cursor:pointer; }
+.hall .ph{ height:150px; background:#2A251E center 40% / cover no-repeat; }
+.hall .sh{ position:absolute; inset:0; background:linear-gradient(to bottom,rgba(0,0,0,0) 20%,rgba(0,0,0,.74)); }
+.hall .in{ position:absolute; left:16px; right:16px; bottom:13px; color:#FFFDF7; }
+.hall .en{ font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.22em; opacity:.85; }
+.hall .nm{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:20px; margin-top:3px; }
+.hall .dp{ font-size:12.5px; opacity:.85; margin-top:3px; word-break:keep-all; }
+.hall .ar{ font-size:13px; opacity:.95; margin-top:6px; line-height:1.5; word-break:keep-all; }
+.hall .ar b{ font-weight:700; }
+.hall .duty{ position:absolute; top:12px; right:12px; font-size:11.5px; padding:5px 10px; border-radius:20px;
+             background:rgba(216,168,54,.95); color:#1A1916; letter-spacing:.02em; }
+.hall.head{ margin:16px 0 0; }
+.hall.head .ph{ height:120px; }
+
+/* 곡 명패 */
+.plq{ text-align:center; padding:20px 0 4px; }
+.plq .t{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:21px; line-height:1.45; word-break:keep-all; }
+.plq .a{ font-size:14px; color:var(--soft); margin-top:6px; }
+.plq .sc{ font-size:14px; color:var(--soft); font-style:italic; margin-top:12px; line-height:1.8; word-break:keep-all; }
+
+/* ① 설명 듣기 */
+.voice{ display:block; width:100%; margin:18px 0 0; padding:15px 10px; border-radius:12px; border:1px solid rgba(22,36,61,.30);
+        background:#FFFDF7; font-size:15.5px; cursor:pointer; }
+.voice.on{ background:var(--navy); color:#F2EDE1; border-color:var(--navy); }
+.voice .vd{ font-family:'EB Garamond',serif; font-size:12.5px; opacity:.7; margin-left:7px; }
+
+/* ② 연주 영상 */
+.vid{ position:relative; margin:14px calc(-1 * var(--pad)) 0; aspect-ratio:16/9; background:#000; }
+@supports not (aspect-ratio:16/9){ .vid{ height:0; padding-top:56.25%; } }
+.vid .stage{ position:absolute; inset:0; background:#000; }
+.vid iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; display:block; }
+.vid .poster{ position:absolute; inset:0; background:#000 center / cover no-repeat; cursor:pointer; }
+.vid .poster::after{ content:""; position:absolute; inset:0; background:rgba(0,0,0,.28); }
+.vid .pl{ position:absolute; left:50%; top:50%; z-index:1; transform:translate(-50%,-50%); width:68px; height:68px; border-radius:50%;
+          background:rgba(255,253,247,.92); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(0,0,0,.45); }
+.vid .pl::before{ content:""; margin-left:6px; border-style:solid; border-width:13px 0 13px 21px; border-color:transparent transparent transparent var(--navy); }
+.vid .vx{ display:none; position:absolute; top:10px; right:10px; z-index:3; width:42px; height:42px; border-radius:50%; border:0;
+          background:rgba(255,255,255,.18); color:#fff; font-size:20px; cursor:pointer; }
+/* 가로로 크게 보기 — 화면 가득 */
+.vid.land{ position:fixed; inset:0; z-index:60; margin:0; aspect-ratio:auto; height:auto; padding:0; }
+.vid.land .vx{ display:block; }
+@media (orientation:portrait){
+  .vid.land .stage{ inset:auto; left:50%; top:50%; width:100vh; width:100dvh; height:100vw;
+                    transform:translate(-50%,-50%) rotate(90deg); }
+}
+.vid:fullscreen{ width:100vw; height:100vh; }
+.vid:-webkit-full-screen{ width:100vw; height:100vh; }
+
+.acts{ display:flex; gap:8px; margin:12px 0 4px; }
+.acts button{ flex:1; padding:12px 8px; border-radius:12px; border:1px solid rgba(22,36,61,.30); background:#FFFDF7;
+              font-size:14px; cursor:pointer; }
+.acts button[disabled]{ opacity:.55; }
+.rentnote{ text-align:center; font-size:12.5px; color:var(--ash); margin:4px 0 0; }
+
+/* ③ 설명 글 */
+.layers{ margin-top:26px; }
+.ly{ padding:16px 0; border-top:1px solid var(--line); }
+.ly .tg{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:15px; color:var(--brown); letter-spacing:.06em; margin-bottom:8px; }
+.ly .tx{ font-size:16px; line-height:1.95; word-break:keep-all; overflow-wrap:break-word; }
+.ly .tx b{ font-weight:700; }
+.ly .tx i{ font-style:italic; }
+.other{ margin-top:30px; }
+.other .k{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:16px; margin-bottom:8px; }
+.orow{ display:flex; align-items:center; gap:12px; padding:10px 2px; border-bottom:1px solid var(--line); cursor:pointer; }
+.orow .th{ width:52px; height:52px; border-radius:8px; flex:0 0 auto; background:#2A251E center / cover no-repeat; }
+.orow .m{ flex:1; min-width:0; }
+.orow .n{ font-size:15px; }
+.orow .s{ font-size:12px; color:var(--ash); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 확인장 · 알림 */
+#sheet{ position:fixed; inset:0; z-index:45; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45); }
+#sheet.on{ display:flex; }
+#sheet .pp{ width:100%; max-width:640px; background:var(--paper); border-radius:18px 18px 0 0; padding:22px 20px calc(env(safe-area-inset-bottom) + 20px); }
+#sheet h3{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:18px; text-align:center; margin:4px 0 12px; line-height:1.5; word-break:keep-all; }
+#sheet p{ font-size:13.5px; color:var(--soft); line-height:1.8; text-align:center; margin:0 0 14px; word-break:keep-all; }
+.dots{ display:flex; justify-content:center; gap:6px; margin:4px 0 8px; }
+.dots i{ width:11px; height:11px; border-radius:50%; border:1px solid rgba(26,25,22,.3); display:block; }
+.dots i.on{ background:var(--navy); border-color:var(--navy); }
+.dots i.new{ background:var(--gold); border-color:var(--gold); }
+.dots i.out{ background:rgba(26,25,22,.15); }
+.btn{ display:block; width:100%; padding:14px; border:0; border-radius:12px; background:var(--navy); color:#F2EDE1; font-size:15.5px; cursor:pointer; }
+.btn.line{ background:transparent; color:var(--navy); border:1px solid rgba(22,36,61,.35); margin-top:9px; }
+#toast{ position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%) translateY(20px);
+        max-width:88%; padding:11px 16px; border-radius:12px; background:rgba(22,36,61,.95); color:#F2EDE1; font-size:13.5px;
+        line-height:1.6; text-align:center; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:70; word-break:keep-all; }
+#toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="paper">
+  <div id="bar">
+    <a class="back" id="toMenu" href="m.html">← 차림표로</a>
+    <button class="back" id="toList" style="display:none">← 다섯 홀</button>
+    <span class="here">LE GRAND TOUR · MUSICA</span>
+  </div>
+  <div id="view"><div class="boot">음악관 문을 여는 중입니다</div></div>
+</div>
+<div id="sheet"><div class="pp" id="sheetIn"></div></div>
+<div id="toast"></div>
+
+<script src="stamp_press.js?v=0820a"></script>
+<script>
+(function(){
+  "use strict";
+  var SUPA_URL = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
+  var SUPA_KEY = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
+  var supa = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "eungyo-auth" } });
+  window.supa = supa;   /* mission.js 가 같은 손을 쓴다 */
+  var GATE = function(code){ return SUPA_URL + "/storage/v1/object/public/tour-assets/concert/" + code + "_gate_d.webp"; };
+  var POSTER = function(vid){ return "https://i.ytimg.com/vi/" + encodeURIComponent(vid) + "/hqdefault.jpg"; };
+  /* scene 은 시적 표지라 명패 아래 한 줄로 따로(분더카머 셸과 같은 자리) — 아래 넷이 설명 글 */
+  var LAYER = { knowledge:"앎", thought:"생각", connection:"이어짐", curation:"큐레이션" };
+  var ORDER = ["knowledge","thought","connection","curation"];
+
+  var view = document.getElementById("view");
+  var toMenu = document.getElementById("toMenu"), toList = document.getElementById("toList");
+  var HALLS = [], SONGS = [], uid = null, nick = "", RECS = [], busy = false;
+  var CUR = null;                  /* { hall, song } 지금 보는 곡 */
+  var PRICE = {}, VOICE = {}, AUDIO = null, AUDIO_REF = null, VOICE_DONE = null;
+  var YT_ON = false, YT_PLAYING = false, YT_SLEPT = false, FADING = false;
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
+  function md(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/\n/g, "<br>"); }
+  function toast(m, ms){ var t = document.getElementById("toast"); t.innerHTML = m; t.classList.add("on");
+    clearTimeout(toast.tm); toast.tm = setTimeout(function(){ t.classList.remove("on"); }, ms || 3000); }
+  function josa(w, a, b){ var c = String(w || "").trim().replace(/[〉」』)\]\s.]+$/, "").slice(-1), k = c.charCodeAt(0);
+    if (k >= 0xAC00 && k <= 0xD7A3) return ((k - 0xAC00) % 28) ? a : b; return a + "(" + b + ")"; }
+  function meta(h, k){ return (h && h.meta && h.meta[k] != null) ? h.meta[k] : ""; }
+
+  /* ── 로테이션 — concert.html · terra concertGate 와 같은 공식(파일 머리 ⚠⚠ 참고) ── */
+  function kstDay(){ return Math.floor((Date.now() + 9*3600*1000) / 86400000); }
+  function hallNo(h){ var v = meta(h, "hall_no"); return v === "" ? 0 : +v; }
+  function todaysSong(h){
+    var N = SONGS.length, H = Math.max(HALLS.length, 1); if (!N) return null;
+    var off = Math.floor(hallNo(h) * N / H);
+    return SONGS[((kstDay() + off) % N + N) % N];
+  }
+  function dutyHall(){ var n = HALLS.length; return n ? HALLS[((kstDay() % n) + n) % n] : null; }
+
+  /* ── 받기 ─────────────────────────────────────────────── */
+  async function loadAll(){
+    var r = await Promise.all([
+      supa.from("terra_pins").select("code,name,city,active,meta").eq("kind","concert").order("sort"),
+      /* ⚠ id 오름차순 고정 — 순서가 흔들리면 전 홀이 어긋난다(concert.html과 같은 줄) */
+      supa.from("heritage_items").select("id,name,artist,period,video_id,start_seconds,liner_note")
+        .eq("category","record").eq("status","active").order("id"),
+      supa.auth.getUser()
+    ]);
+    HALLS = r[0].data || []; SONGS = r[1].data || [];   /* ⚠ 홀은 active 로 거르지 않는다 — 당번 셈이 타륜과 어긋난다 */
+    var u = r[2] && r[2].data && r[2].data.user;
+    if (u){
+      uid = u.id;
+      var q = await Promise.all([
+        supa.from("users").select("nickname").eq("id", uid).maybeSingle(),
+        loadRecs()
+      ]);
+      nick = (q[0].data && q[0].data.nickname) || "";
+    }
+  }
+  async function loadRecs(){
+    if (!uid){ RECS = []; return; }
+    var r = await supa.from("heritage_rentals").select("item_id, heritage_items!inner(name,category)")
+      .eq("user_id", uid).is("returned_at", null).eq("heritage_items.category", "record")
+      .order("created_at", { ascending:false }).limit(7);
+    RECS = (r.data || []).map(function(x){ return { item_id:x.item_id, name:x.heritage_items.name }; });
+  }
+
+  /* ── 경로 ─────────────────────────────────────────────── */
+  function hashNow(){ return decodeURIComponent((location.hash || "").slice(1)); }
+  var fromList = false;
+  window.addEventListener("hashchange", route);
+  toList.addEventListener("click", function(){
+    if (fromList){ fromList = false; history.back(); return; }
+    history.replaceState(null, "", location.pathname + location.search); route();
+  });
+  function route(){
+    var h = hashNow(), m = h.match(/^h-([a-z0-9_-]+)$/);
+    leaveSong();
+    window.scrollTo(0, 0);
+    var hall = m && HALLS.filter(function(x){ return x.code === m[1]; })[0];
+    if (hall) showHall(hall); else { fromList = false; showList(); }
+  }
+  function openHall(code){ fromList = true; location.hash = "h-" + code; }
+
+  /* ── 다섯 홀 ──────────────────────────────────────────── */
+  function hallCard(h, clickable, withSong){
+    var s = withSong ? todaysSong(h) : null, duty = dutyHall(), en = meta(h, "name_en"), city = meta(h, "city_en");
+    return '<div class="hall' + (clickable ? "" : " head") + '"' + (clickable ? ' data-hall="' + esc(h.code) + '"' : "") + '>'
+      + '<div class="ph" style="background-image:url(\'' + GATE(h.code) + '\')"></div><div class="sh"></div>'
+      + (duty && duty.code === h.code ? '<span class="duty">오늘의 홀 · 도장</span>' : "")
+      + '<div class="in"><div class="en">' + esc(en) + (city ? " · " + esc(city) : "") + '</div><div class="nm">' + esc(h.name) + '</div>'
+      + (meta(h, "subtitle") ? '<div class="dp">「' + esc(meta(h, "subtitle")) + '」</div>' : "")
+      + (s ? '<div class="ar">오늘의 곡 · <b>' + esc(s.name) + '</b></div>' : "")
+      + '</div></div>';
+  }
+  function showList(){
+    toMenu.style.display = ""; toList.style.display = "none";
+    document.title = "오늘의 음악관 · EG";
+    var shown = HALLS.filter(function(h){ return h.active !== false; });
+    view.innerHTML = '<div class="ttl"><div class="la">LE GRAND TOUR · MUSICA</div><div class="ko">오늘의 음악관</div>'
+      + '<div class="sub">홀마다 오늘 걸린 곡 한 편이 있습니다.<br>도장은 「오늘의 홀」에서 찍힙니다.</div></div>'
+      + (shown.length ? shown.map(function(h){ return hallCard(h, true, true); }).join("")
+                      : '<div class="boot">음악관 목록을 불러오지 못했습니다.</div>');
+  }
+
+  /* ── 곡 한 편 — ① 설명 듣기 ② 연주 영상 ③ 설명 글 ─────────────── */
+  function showHall(h){
+    toMenu.style.display = "none"; toList.style.display = "";
+    var s = todaysSong(h); CUR = { hall:h, song:s };
+    document.title = h.name + " · 오늘의 음악관";
+    if (!s){ view.innerHTML = '<div class="boot">오늘 걸린 곡을 찾지 못했습니다.</div>'; return; }
+    var ln = s.liner_note || {}, keys = ORDER.filter(function(k){ return ln[k]; });
+    var others = HALLS.filter(function(x){ return x.active !== false && x.code !== h.code; });
+    view.innerHTML = hallCard(h, false, false)
+      + '<div class="plq"><div class="t">' + esc(s.name) + '</div>'
+      + '<div class="a">' + esc(s.artist || "") + (s.period ? " · " + esc(s.period) : "") + '</div>'
+      + (ln.scene ? '<div class="sc">' + md(ln.scene) + '</div>' : "") + '</div>'
+      + '<button class="voice" id="vBtn" style="display:none"></button>'
+      + (s.video_id
+          ? '<div class="vid" id="vid"><div class="stage" id="stage">'
+            + '<div class="poster" id="poster" style="background-image:url(\'' + POSTER(s.video_id) + '\')"><span class="pl"></span></div>'
+            + '<button class="vx" id="vx" aria-label="작은 화면으로">✕</button></div></div>'
+          : "")
+      + '<div class="acts">' + (s.video_id ? '<button id="landBtn">⤢ 가로로 크게 보기</button>' : "")
+      + '<button id="rBtn" style="display:none">🍎 레코드장에 담기</button></div>'
+      + '<div class="rentnote" id="rNote"></div>'
+      + (keys.length ? '<div class="layers">' + keys.map(function(k){
+          return '<div class="ly"><div class="tg">' + esc(LAYER[k]) + '</div><div class="tx">' + md(ln[k]) + '</div></div>'; }).join("") + '</div>'
+          : '<div class="layers"><div class="ly"><div class="tx">이 곡의 소개는 곧 도착합니다.</div></div></div>')
+      + (others.length ? '<div class="other"><div class="k">다른 홀의 오늘 곡</div>' + others.map(function(o){
+          var os = todaysSong(o);
+          return '<div class="orow" data-swap="' + esc(o.code) + '"><div class="th" style="background-image:url(\'' + GATE(o.code) + '\')"></div>'
+            + '<div class="m"><div class="n">' + esc(o.name) + '</div><div class="s">' + (os ? esc(os.name) : "") + '</div></div></div>';
+        }).join("") + '</div>' : "");
+    paintRec(); paintVoice(); stampHere(h, s);
+  }
+  function leaveSong(){
+    stopVoice(); closeLand(true);
+    YT_ON = false; YT_PLAYING = false; YT_SLEPT = false; FADING = false;
+  }
+
+  /* ── 연주 — 누를 때만 받는다(포스터 → iframe) ── */
+  function startVideo(){
+    if (!CUR || !CUR.song || !CUR.song.video_id || YT_ON) return;
+    var s = CUR.song, h = CUR.hall, stage = document.getElementById("stage"); if (!stage) return;
+    /* ⭐ 1111 — 미션 02 「끝내 보지 못한 집」. 시드니에서 재생을 누른 순간 */
+    if (h.code === "sydney" && window.egMission) { try { egMission.mark("hall_play", "sydney"); } catch(e){} }
+    /* ⭐ 1120 — 02 진행 중인데 시드니가 아닌 홀이면 이 집의 문설주를 읽어 드린다(정답 홀 이름은 말하지 않는다) */
+    else if (window.egMission && window.__egmOpen && window.__egmOpen.no === 2 && !window.__egmOpen.reached){
+      try { egMission.toast('이 집의 <b>문설주</b>(홀 이름 아래 한 줄)에는 「' + esc(meta(h, "subtitle")) + '」라고 적혀 있습니다.<br>'
+        + '찾으시는 집은 다른 음악관입니다 — 다섯 홀의 문설주를 읽어 보세요.', null, null, 12000); } catch(e){}
+    }
+    if (AUDIO && !AUDIO.paused) AUDIO.pause();          /* 곡을 고르셨다 — 설명은 물러난다 */
+    var p = document.getElementById("poster"); if (p) p.remove();
+    var f = document.createElement("iframe");
+    /* ⚠ enablejsapi=1 이 있어야 설명이 곡을 재우고 깨울 수 있다 · playsinline=1 이 없으면 아이폰이 제 전체 화면으로 가 버린다 */
+    f.src = "https://www.youtube.com/embed/" + encodeURIComponent(s.video_id) + "?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1"
+      + "&start=" + (s.start_seconds || 0) + "&origin=" + encodeURIComponent(location.origin);
+    f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    f.setAttribute("allowfullscreen", "");
+    f.title = s.name || "연주 영상";
+    f.addEventListener("load", function(){
+      try { f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', "*"); } catch(e){}
+    });
+    stage.insertBefore(f, stage.firstChild);
+    YT_ON = true;
+  }
+  function ytCmd(func, args){
+    var f = document.querySelector("#stage iframe"); if (!f || !f.contentWindow) return false;
+    try { f.contentWindow.postMessage(JSON.stringify({ event:"command", func:func, args:args || [] }), "*"); return true; }
+    catch(e){ return false; }
+  }
+  /* 서서히 잦아들다 멎는다. ⚠ 볼륨은 반드시 되돌려 놓는다 — 안 그러면 다음에 무음이다(아이폰은 볼륨을 안 들어 그냥 멎는다) */
+  function ytSleep(ms){
+    return new Promise(function(res){
+      var v = 100, step = Math.max(4, Math.round(100 / Math.max(1, ms / 70)));
+      var t = setInterval(function(){
+        v -= step;
+        if (v <= 0){ clearInterval(t); ytCmd("pauseVideo"); ytCmd("setVolume", [100]); res(); }
+        else ytCmd("setVolume", [v]);
+      }, 70);
+      setTimeout(function(){ clearInterval(t); ytCmd("pauseVideo"); ytCmd("setVolume", [100]); res(); }, ms + 400);
+    });
+  }
+  window.addEventListener("message", function(e){
+    if (typeof e.data !== "string" || !/youtube/.test(String(e.origin || ""))) return;
+    var y = null; try { y = JSON.parse(e.data); } catch(_){ return; }
+    if (!y || y.event !== "infoDelivery" || !y.info || typeof y.info.playerState !== "number") return;
+    var st = y.info.playerState;
+    if (st === 1){
+      YT_PLAYING = true;
+      /* 손님이 스스로 곡을 틀었다 — 설명은 물러나고, 끝나도 곡을 다시 깨우지 않는다.
+         ⚠ 잦아드는 동안(FADING)은 아직 곡이 흐르는 중이라 여기 걸리면 안 된다 */
+      if (!FADING && AUDIO && !AUDIO.paused){ AUDIO.pause(); YT_SLEPT = false; }
+    } else if (st === 2 || st === 0) YT_PLAYING = false;
+  });
+
+  /* ── 가로로 크게 보기 ──
+     안드로이드: 감싼 칸을 전체 화면으로 → 가로 고정.  아이폰: 칸을 화면 가득 덮고, 세로면 90도 돌려 세운다(CSS).
+     ⚠ 가로 고정이 안 되는 기기에서 전체 화면이 세로로 남으면 CSS 가 같은 방법으로 돌려 세운다. */
+  var LAND = { css:false, pushed:false };
+  function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function goLand(){
+    var w = document.getElementById("vid"); if (!w) return;
+    startVideo();
+    w.classList.add("land"); document.body.classList.add("landing");
+    var req = w.requestFullscreen || w.webkitRequestFullscreen;
+    var cssOnly = function(){
+      LAND.css = true;
+      if (!LAND.pushed){ try { history.pushState({ egLand:1 }, ""); LAND.pushed = true; } catch(e){} }   /* 폰 「뒤로」가 작은 화면으로 */
+    };
+    if (!req){ cssOnly(); return; }
+    try {
+      Promise.resolve(req.call(w, { navigationUI:"hide" })).then(function(){
+        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function(){}); } catch(e){}
+      }).catch(cssOnly);
+    } catch(e){ cssOnly(); }
+  }
+  function closeLand(silent){
+    var w = document.getElementById("vid");
+    if (fsEl()){ try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e){} }
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch(e){}
+    if (w) w.classList.remove("land");
+    document.body.classList.remove("landing");
+    LAND.css = false;
+    if (LAND.pushed){ LAND.pushed = false; if (!silent){ try { history.back(); } catch(e){} } }
+  }
+  function onFsChange(){ if (!fsEl() && !LAND.css){ var w = document.getElementById("vid"); if (w && w.classList.contains("land")) closeLand(true); } }
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+  window.addEventListener("popstate", function(){
+    if (LAND.pushed){ LAND.pushed = false; closeLand(true); }
+  });
+
+  /* ── 설명 듣기 — 누를 때만 소리가 난다(헌장 9장) ── */
+  async function paintVoice(){
+    var b = document.getElementById("vBtn"); if (!b || !CUR) return;
+    var s = CUR.song;
+    if (VOICE[s.id] === undefined){
+      var r = await supa.from("voice_takes").select("url,dur_sec").eq("scope","song").eq("ref", s.id).eq("active", true).maybeSingle();
+      VOICE[s.id] = (r && r.data && r.data.url) ? r.data : null;
+    }
+    if (!CUR || CUR.song.id !== s.id) return;
+    if (!VOICE[s.id]){ b.style.display = "none"; return; }   /* 먹통 단추 금지 */
+    b.style.display = ""; voiceLine();
+  }
+  function voiceLine(){
+    var b = document.getElementById("vBtn"); if (!b || !CUR) return;
+    var v = VOICE[CUR.song.id]; if (!v) return;
+    var d = +v.dur_sec, dur = d ? '<span class="vd">' + Math.floor(d/60) + ":" + String(Math.round(d%60)).padStart(2,"0") + '</span>' : "";
+    var mine = AUDIO && AUDIO_REF === CUR.song.id;
+    var t = !mine ? "▶ 설명 듣기" : (!AUDIO.paused ? "❚❚ 듣는 중" : (AUDIO.ended ? "▶ 다시 듣기" : "▶ 이어 듣기"));
+    b.innerHTML = t + dur; b.classList.toggle("on", !!(mine && !AUDIO.paused));
+  }
+  async function toggleVoice(){
+    if (!CUR) return;
+    var v = VOICE[CUR.song.id]; if (!v) return;
+    if (!AUDIO || AUDIO_REF !== CUR.song.id){
+      stopVoice();
+      AUDIO = new Audio(v.url); AUDIO_REF = CUR.song.id;
+      ["play","pause"].forEach(function(ev){ AUDIO.addEventListener(ev, voiceLine); });
+      AUDIO.addEventListener("ended", function(){ voiceLine(); voiceDone(); wakeSong(); });
+      AUDIO.addEventListener("error", function(){ toast("설명을 받지 못했습니다"); });
+    }
+    if (!AUDIO.paused){ AUDIO.pause(); voiceLine(); return; }
+    /* 곡이 흐르는 중이면 잦아들게 재운다 — 설명이 끝나면 그 자리에서 깨운다 */
+    if (YT_ON && YT_PLAYING){
+      YT_SLEPT = true;
+      var b = document.getElementById("vBtn"); if (b) b.innerHTML = "잠시…";
+      var a = AUDIO;
+      /* ⚠ 소리 틀기는 누른 손길 안에서 — 아이폰은 기다렸다 틀면 막는다. 곡은 잦아드는 동안 겹쳐도 짧다 */
+      a.play().catch(function(){ toast("소리를 틀지 못했습니다"); });
+      FADING = true; await ytSleep(1200); FADING = false;
+      voiceLine(); return;
+    }
+    AUDIO.play().catch(function(){ toast("소리를 틀지 못했습니다"); });
+    voiceLine();
+  }
+  function wakeSong(){
+    if (!YT_SLEPT) return;
+    YT_SLEPT = false;
+    ytCmd("setVolume", [100]); ytCmd("playVideo");
+  }
+  /* ⭐ 1202 — 미션 24 「곡 이야기」. 끝까지 들으면 닿는다 · 곡 하나마다 한 번만 */
+  function voiceDone(){
+    var id = String((CUR && CUR.song && CUR.song.id) || "");
+    if (!id || VOICE_DONE === id) return;
+    VOICE_DONE = id;
+    try { if (window.egMission && egMission.mark) egMission.mark("song_voice", id); } catch(e){}
+  }
+  function stopVoice(){ if (AUDIO){ try { AUDIO.pause(); } catch(e){} } AUDIO = null; AUDIO_REF = null; }
+
+  /* ── 레코드장에 담기 — rent_item 이 반납 · 차감 · 대여를 한 번에(concert.html 1008과 같은 값) ── */
+  async function paintRec(){
+    var b = document.getElementById("rBtn"), n = document.getElementById("rNote"); if (!b || !CUR) return;
+    if (!uid){ b.style.display = "none"; n.textContent = ""; return; }   /* 손님(입장 안 한 분)에게는 안 보인다 */
+    var s = CUR.song; b.style.display = "";
+    if (RECS.some(function(r){ return r.item_id === s.id; })){ b.textContent = "🍎 레코드장에 있음"; b.disabled = true; n.textContent = ""; return; }
+    b.disabled = false; b.textContent = "🍎 레코드장에 담기";
+    n.textContent = "거실(분더카머 1층) 레코드장에 일곱 장까지 꽂을 수 있습니다";
+  }
+  async function askRec(){
+    if (!CUR || !uid) return;
+    var s = CUR.song;
+    if (PRICE[s.id] == null){
+      try { var r = await supa.rpc("art_price", { p_item_id: s.id }); PRICE[s.id] = (r && r.data != null) ? Number(r.data) : 1; }
+      catch(e){ PRICE[s.id] = 1; }
+    }
+    var price = PRICE[s.id].toFixed(2), k = RECS.length, oldest = k >= 7 ? RECS[k-1] : null;
+    document.getElementById("sheetIn").innerHTML =
+      '<h3>〈' + esc(s.name) + '〉' + josa(s.name, "을", "를") + ' 레코드장에 담을까요?</h3>'
+      + '<p>' + (oldest ? '거실 레코드장에 꽂히고, 일곱 장이 다 차서<br>가장 오래된 〈' + esc(oldest.name) + '〉' + josa(oldest.name, "은", "는") + ' 음악관으로 돌아갑니다.<br>'
+                        : '분더카머 거실 레코드장에 꽂힙니다.<br>감상 모드에서 언제든 다시 들을 수 있습니다.<br>')
+      + '황금사과 <b>' + price + '알</b>이 듭니다.</p>'
+      + '<div class="dots">' + Array.apply(null, { length:7 }).map(function(_, i){
+          return '<i class="' + (i < k ? (oldest && i === 6 ? "out" : "on") : (i === k ? "new" : "")) + '"></i>'; }).join("") + '</div>'
+      + '<p style="font-size:12px;margin-bottom:16px">레코드장에는 일곱 장까지 꽂을 수 있습니다 · ' + (k ? "지금 <b>" + k + "장</b>" : "지금은 비어 있습니다") + '</p>'
+      + '<button class="btn" id="rGo">🍎 ' + price + '알로 담기</button><button class="btn line" id="rNo">그만두기</button>';
+    var sh = document.getElementById("sheet"); sh.classList.add("on");
+    document.getElementById("rNo").onclick = function(){ sh.classList.remove("on"); };
+    document.getElementById("rGo").onclick = function(){ sh.classList.remove("on"); rec(); };
+  }
+  async function rec(){
+    if (busy || !CUR) return; busy = true;
+    var s = CUR.song;
+    var r = await supa.rpc("rent_item", { p_item_id: s.id, p_user_id: uid, p_nickname: (localStorage.getItem("eg_nickname") || nick || "") });
+    busy = false;
+    if (r.error){ toast(esc(r.error.message || "담지 못했습니다")); return; }
+    var d = r.data || {}, old = d.swapped_out, paid = (d.price != null) ? Number(d.price).toFixed(2) : "", nw = d.name || s.name;
+    toast(esc(old ? "〈" + old + "〉" + josa(old, "이", "가") + " 음악관으로 돌아가고 〈" + nw + "〉" + josa(nw, "이", "가") + " 레코드장에 꽂힙니다 🍎" + paid
+                  : "〈" + nw + "〉" + josa(nw, "이", "가") + " 거실 레코드장에 꽂힙니다 🍎" + paid));
+    delete PRICE[s.id];
+    await loadRecs(); paintRec();
+    if (window.egMission) setTimeout(function(){ try { egMission.check(); } catch(e){} }, 2200);
+  }
+
+  /* ── 체류 도장 — concert.html stampHere 와 같은 셈 ──
+     오늘의 홀(당번)에서만 체류(mca_코드), 다른 홀에서는 음악관 우주의 입국 도장만 찾는다.
+     입국 도장을 아직 안 받았으면 kind 를 주지 않는다 → 부품이 입국을 놓는다(결정문 7호) */
+  async function intrareDone(){
+    try{
+      if (!uid) return true;
+      var ks = await supa.from("stamp_kinds").select("code").eq("area","musica").eq("family","intrare")
+        .eq("active", true).not("art_url","is",null).limit(1);
+      var code = ks.data && ks.data[0] && ks.data[0].code; if (!code) return true;
+      var c = await supa.from("stamps").select("id", { count:"exact", head:true }).eq("user_id", uid).eq("kind_code", code);
+      return !!c.count;
+    }catch(e){ return true; }
+  }
+  function stampHere(h, s){
+    if (!window.EGStamp) return;
+    var opt = { supa: supa, area: "musica", bottom: 96 };
+    intrareDone().then(function(done){
+      var duty = dutyHall();
+      if (done && duty && duty.code === h.code && s){
+        opt.kind = "mca_" + h.code; opt.subject = h.code;
+        opt.inscription = s.name || "";      /* ⚠ 작곡가를 앞에 안 붙인다 — 곡명 표준이 이미 성+곡명 */
+      }
+      try { EGStamp.offer(opt); } catch(e){}
+    });
+  }
+
+  /* ── 손 ───────────────────────────────────────────────── */
+  view.addEventListener("click", function(e){
+    var t = e.target.closest("[data-hall],[data-swap],#vBtn,#rBtn,#poster,#landBtn,#vx"); if (!t) return;
+    if (t.dataset.hall) return openHall(t.dataset.hall);
+    if (t.dataset.swap){ location.replace("#h-" + t.dataset.swap); return; }
+    if (t.id === "vBtn") return toggleVoice();
+    if (t.id === "poster") return startVideo();
+    if (t.id === "landBtn") return goLand();
+    if (t.id === "vx") return closeLand(false);
+    if (t.id === "rBtn"){ if (!t.disabled) askRec(); return; }
+  });
+  document.getElementById("sheet").addEventListener("click", function(e){ if (e.target === this) this.classList.remove("on"); });
+  /* 폰 「뒤로」로 돌아와 날이 바뀌었으면 곡도 바뀐다 */
+  window.addEventListener("pageshow", function(e){ if (e.persisted) route(); });
+
+  loadAll().then(route).catch(function(err){
+    console.warn("[EG음악관] 받지 못했습니다:", err && err.message);
+    view.innerHTML = '<div class="boot">음악관을 열지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</div>';
+  });
+})();
+</script>
+<script src="mission.js?v=1209a"></script>
+<script>if (window.egMission) egMission.init({});</script>
+</body>
+</html>
