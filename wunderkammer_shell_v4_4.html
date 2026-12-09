@@ -289,10 +289,15 @@ html, body {
   overflow-y:auto; overflow-x:hidden; scroll-behavior:smooth;
   scrollbar-width:none; -ms-overflow-style:none;
   background:#0d0906;
-  opacity:0; pointer-events:none; transition:opacity .9s ease .15s;
+  opacity:0; pointer-events:none; transition:opacity .9s ease .15s, visibility 0s linear 1.1s;
+  /* ⭐ 1209 소로 「청음실 갔다 나오면 우측 하단 단추가 안 먹힘」 — 닫힌 청음실이 투명한 채 화면을 덮고 남아 있었다.
+     pointer-events:none 이어도 아이폰은 스크롤 칸(overflow:auto)이 손길을 먼저 가로챈다(되다 안 되다).
+     닫히면(페이드가 끝난 뒤) 보이지 않게 · 스크롤도 접는다 — 아래 ♪ · ⋮ · 엘리베이터에 손길이 곧장 간다. */
+  visibility:hidden;
   font-family:'Noto Serif KR','Nanum Myeongjo',serif; color:#f0ebe0;
 }
-.floor-content[data-floor="1"].listening .sl-music{ opacity:1; pointer-events:auto; }
+.floor-content[data-floor="1"].listening .sl-music{ opacity:1; pointer-events:auto; visibility:visible; transition:opacity .9s ease .15s, visibility 0s; }
+.floor-content[data-floor="1"]:not(.listening) .sl-music{ overflow:hidden; }
 .floor-content[data-floor="1"] .sl-music::-webkit-scrollbar{ display:none; width:0; height:0; }
 /* ⭐ 1017 소로 — 위쪽 방 이름 · 단추를 걷고 아래 띠 하나로 모은다. 위는 스크린과 스피커만.
    「▾ 레코드장」 손짓이 앉던 자리 그대로 · 녹화(terra F9) 중에는 띠째 사라진다(body.eg-rec). */
@@ -339,8 +344,13 @@ body.eg-rec .sl-music .lm-dock{ opacity:0; pointer-events:none; }
   .floor-content[data-floor="1"] .sl-music.lm-land .lm-room{
     position:fixed; left:50%; top:50%; margin:0; z-index:5;
     width:min(calc(100vw * 1672 / 941), 100vh); width:min(calc(100vw * 1672 / 941), 100dvh);
-    transform:translate(-50%,-50%) rotate(90deg); }
+    transform:translate(-50%,-50%) rotate(90deg) scale(var(--lm-z, 1)) translateY(var(--lm-shift, 0%)); }
   .floor-content[data-floor="1"] .sl-music.lm-land .lm-below{ visibility:hidden; }
+  /* 화면 회전 잠금을 켠 폰 — 돌린 방에서도 「－ ＋」. 돌린 화면의 오른쪽 아래 = 폰의 왼쪽 아래 */
+  /* 단추판은 세로로 세우고(－ 위 · ＋ 아래 = 돌린 화면에서 왼쪽 → 오른쪽) 글자만 90도 돌린다 */
+  .floor-content[data-floor="1"] .sl-music.lm-land .lm-zoom{ display:flex; flex-direction:column; right:auto; left:12px;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 24px); }
+  .floor-content[data-floor="1"] .sl-music.lm-land .lm-zbtn{ transform:rotate(90deg); }
   body:has(.sl-music.lm-land) #egBackChip{ display:none; }   /* 돌린 방 위에 「← EG UNIVERSE」가 옆으로 눕지 않게 */
 }
 .sl-music .lm-dock .lm-landbtn{ display:none; }
@@ -3987,6 +3997,10 @@ const Salon = (() => {
   function lmZoomApply(box, center){
     const room = box.querySelector('.lm-room'); if (!room) return;
     room.style.setProperty('--lm-z', LM_ZS[LM_ZI]);
+    /* 돌린 방(lm-land)은 손으로 밀어 볼 수 없다 — 키울수록 아래(진공관 · VU 바늘)가 화면 끝에 걸리도록 위로 올린다.
+       보이는 칸의 가운데 c = max(50/z, 84 − 50/z) — 방 높이 84%(앰프 밑단)가 화면 끝에 닿는다 */
+    { const z = LM_ZS[LM_ZI], c = Math.max(50 / z, 84 - 50 / z);
+      room.style.setProperty('--lm-shift', (50 - c).toFixed(1) + '%'); }
     const bs = box.querySelectorAll('.lm-zbtn');
     if (bs[0]) bs[0].disabled = LM_ZI === 0;
     if (bs[1]) bs[1].disabled = LM_ZI === LM_ZS.length - 1;
