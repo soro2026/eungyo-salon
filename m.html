@@ -475,7 +475,7 @@ function wire(){
 
   document.getElementById("btnOut").addEventListener("click", async function(){
     try{ await supa.auth.signOut({ scope:"local" }); }catch(e){}
-    location.replace("index.html");
+    location.replace("m.html");
   });
 }
 
@@ -695,20 +695,55 @@ function renderNotice(){
     + '</div>';
 }
 
+/* ══ 미니 EG 시험 문 (1209 소로) ══
+   정식 오픈 공지 전까지는 휴대폰 안내(renderNotice)가 기본.
+   ?mini=1 로 한 번 들어오면 이 폰에 기억되어(localStorage) 차림표가 열린다. ?mini=0 이면 지운다.
+   ⚠ 정식 오픈 날에는 MINI 를 true 로 고정하면 된다. */
+var MINI = false;
+try{
+  var q = new URLSearchParams(location.search).get("mini");
+  if (q === "1") localStorage.setItem("eg_mini", "1");
+  if (q === "0") localStorage.removeItem("eg_mini");
+  MINI = localStorage.getItem("eg_mini") === "1";
+}catch(e){}
+
+/* 폰에는 로그인 문이 따로 없었다(현관 index.html 은 폐기) — 차림표 종이 위에 작은 로그인 한 장 */
+function renderLogin(){
+  document.getElementById("paper").innerHTML =
+      '<div class="mest">EG UNIVERSE</div><div class="mdate">'+dstamp()+'</div>'
+    + '<div class="mnote"><p>EG유니버스 아이디(메일 주소)와 비밀번호로 들어오세요.</p>'
+    +   '<form id="mLogin" style="margin-top:18px">'
+    +     '<input id="mEmail" type="email" autocomplete="username" placeholder="메일 주소" style="width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;background:#fffdf8;margin-bottom:10px">'
+    +     '<input id="mPw" type="password" autocomplete="current-password" placeholder="비밀번호" style="width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;background:#fffdf8">'
+    +     '<button type="submit" style="width:100%;margin-top:14px;font:inherit;font-size:16px;padding:11px 0;border:0;border-radius:6px;background:#0d1f1d;color:#f6f0e2">들어가기</button>'
+    +     '<div id="mErr" style="margin-top:10px;font-size:13.5px;color:#9a3b2a;min-height:1.2em"></div>'
+    +   '</form></div>';
+  document.getElementById("mLogin").addEventListener("submit", async function(e){
+    e.preventDefault();
+    var err = document.getElementById("mErr"); err.textContent = "";
+    try{
+      var r = await supa.auth.signInWithPassword({
+        email: document.getElementById("mEmail").value.trim(),
+        password: document.getElementById("mPw").value });
+      if (r.error) throw r.error;
+      render(); loadMatch();
+    }catch(x){ err.textContent = "메일 주소나 비밀번호를 다시 확인해 주세요."; }
+  });
+}
+
 /* ══ 문 열기 ══ */
 async function boot(){
   paintRoom();
   setInterval(paintRoom, 60000);      /* 보초 60초 — 시간대가 넘어가면 방이 스스로 바뀐다 */
-  renderNotice();
-  return;                             /* ⭐ 1018 — 아래 차림표 · 대진은 부르지 않는다 */
-  render();
+  if (!MINI){ renderNotice(); return; }   /* ⭐ 1018 — 정식 오픈 전 기본은 휴대폰 안내 */
 
-  /* 로그인 안 한 손님은 현관으로. 묻지 않고 조용히. */
+  /* 로그인 안 한 손님은 로그인 한 장. (옛 현관 index.html 로 보내지 않는다) */
   try{
     var s = await supa.auth.getSession();
-    if (!s || !s.data || !s.data.session){ location.replace("index.html"); return; }
-  }catch(e){}
+    if (!s || !s.data || !s.data.session){ renderLogin(); return; }
+  }catch(e){ renderLogin(); return; }
 
+  render();
   loadMatch();
 }
 
