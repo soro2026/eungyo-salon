@@ -328,7 +328,19 @@ body.eg-rec .sl-music .lm-dock{ opacity:0; pointer-events:none; }
   .floor-content[data-floor="1"] .sl-music .lm-shelf::after{ display:none; }
   .floor-content[data-floor="1"] .sl-music .egrec{ scroll-snap-align:start; }
   .floor-content[data-floor="1"] .sl-music .egrec:last-child{ margin-right:40px; }
+  /* 「▾ 레코드장」은 접고(선반이 바로 아래 보인다) 「⤢ 가로로 크게」를 세운다 */
+  .floor-content[data-floor="1"] .sl-music .lm-dock .lm-cue{ display:none; }
+  .floor-content[data-floor="1"] .sl-music .lm-dock .lm-landbtn{ display:inline-block; }
+  /* 가로로 크게 — 방을 통째로 90도. 돌린 뒤의 세로(=방 폭)는 화면 높이를, 가로(=방 높이)는 화면 폭을 넘지 않는다 */
+  .floor-content[data-floor="1"] .sl-music.lm-land{ overflow:hidden; background:#000; }
+  .floor-content[data-floor="1"] .sl-music.lm-land .lm-room{
+    position:fixed; left:50%; top:50%; margin:0; z-index:5;
+    width:min(calc(100vw * 1672 / 941), 100vh); width:min(calc(100vw * 1672 / 941), 100dvh);
+    transform:translate(-50%,-50%) rotate(90deg); }
+  .floor-content[data-floor="1"] .sl-music.lm-land .lm-below{ visibility:hidden; }
+  body:has(.sl-music.lm-land) #egBackChip{ display:none; }   /* 돌린 방 위에 「← EG UNIVERSE」가 옆으로 눕지 않게 */
 }
+.sl-music .lm-dock .lm-landbtn{ display:none; }
 @media (orientation:landscape) and (max-height:520px){
   .floor-content[data-floor="1"] .sl-music .lm-room{ width:min(100%, calc(100vh * 1672 / 941)); width:min(100%, calc(100dvh * 1672 / 941)); margin:0 auto; }
   /* 띠가 두 줄로 불어 VU 바늘을 덮었다 — 폰 세로와 같은 한 줄 띠로 */
@@ -3891,6 +3903,7 @@ const Salon = (() => {
             <button class="lm-btn lm-swap" type="button">방 바꾸기</button>
             <button class="lm-btn lm-back" type="button">그림으로</button>
             <button class="lm-cue" type="button">▾ 레코드장</button>
+            <button class="lm-btn lm-landbtn" type="button">⤢ 가로로 크게</button>
           </div>
         </div>
         <div class="lm-below">
@@ -3912,6 +3925,15 @@ const Salon = (() => {
         const below = box.querySelector('.lm-below');
         box.scrollTo({ top: below.offsetTop - 24, behavior:'smooth' });
       };
+      /* ⭐ 1209 소로 — 폰 세로: 「▾ 레코드장」 대신 「⤢ 가로로 크게」. 방 그림을 통째로 90도 돌려 화면 가득 —
+         스크린 · 진공관 · VU 바늘 · 스피커가 한 몸으로 돌아간다(영상만 떼어 내지 않는다). 폰을 눕혀 본다.
+         ⚠ 영상 iframe 은 옮기지 않는다 — 감싼 방의 모양만 바꾼다(옮기면 다시 받는다). */
+      box.querySelector('.lm-landbtn').onclick = (e)=>{
+        e.stopPropagation();
+        const on = box.classList.toggle('lm-land');
+        e.currentTarget.textContent = on ? '↺ 세로로' : '⤢ 가로로 크게';
+        if (on) box.scrollTo({ top:0 });
+      };
       box.addEventListener('click', e => e.stopPropagation());
     }
     lmApplyRoom(box);
@@ -3923,7 +3945,8 @@ const Salon = (() => {
   }
   function closeListen(root){
     const box = root.querySelector('.sl-music');
-    if (box) lmStop(box);                                             /* 소리를 끊고 */
+    if (box){ lmStop(box); box.classList.remove('lm-land');
+              const lb = box.querySelector('.lm-landbtn'); if (lb) lb.textContent = '⤢ 가로로 크게'; }   /* 소리를 끊고 */
     root.classList.remove('listening');                               /* 그림 벽이 돌아온다 */
   }
 
