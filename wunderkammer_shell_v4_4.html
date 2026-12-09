@@ -341,8 +341,20 @@ body.eg-rec .sl-music .lm-dock{ opacity:0; pointer-events:none; }
   body:has(.sl-music.lm-land) #egBackChip{ display:none; }   /* 돌린 방 위에 「← EG UNIVERSE」가 옆으로 눕지 않게 */
 }
 .sl-music .lm-dock .lm-landbtn{ display:none; }
+.sl-music .lm-zoom{ display:none; position:fixed; right:max(14px, env(safe-area-inset-right)); bottom:12px; z-index:50;
+  gap:6px; padding:4px; border-radius:24px; background:rgba(20,14,8,.55); border:1px solid rgba(201,168,76,.32); backdrop-filter:blur(3px); }
+.sl-music .lm-zbtn{ width:36px; height:36px; border-radius:50%; padding:0; cursor:pointer;
+  background:rgba(20,14,8,.6); border:1px solid rgba(201,168,76,.4); color:#f2ead6; font-size:20px; line-height:1; font-family:Georgia,serif; }
+.sl-music .lm-zbtn[disabled]{ opacity:.35; }
+body.eg-rec .sl-music .lm-zoom{ opacity:0; pointer-events:none; }
 @media (orientation:landscape) and (max-height:520px){
-  .floor-content[data-floor="1"] .sl-music .lm-room{ width:min(100%, calc(100vh * 1672 / 941)); width:min(100%, calc(100dvh * 1672 / 941)); margin:0 auto; }
+  /* ⭐ 1209 소로 — 홈 화면 웹앱에서는 손가락 확대가 막힌다 → 오른쪽 아래 「－ ＋」로 방을 키운다(--lm-z).
+     키운 방은 손가락으로 밀어 둘러본다(가로 스크롤을 연다). 키울 때마다 스크린 한가운데로 맞춘다. */
+  .floor-content[data-floor="1"] .sl-music{ overflow-x:auto; }
+  .floor-content[data-floor="1"] .sl-music .lm-room{
+    width:calc(min(100%, calc(100vh * 1672 / 941)) * var(--lm-z, 1));
+    width:calc(min(100%, calc(100dvh * 1672 / 941)) * var(--lm-z, 1)); margin:0 auto; }
+  .sl-music .lm-zoom{ display:flex; }
   /* 띠가 두 줄로 불어 VU 바늘을 덮었다 — 폰 세로와 같은 한 줄 띠로 */
   .sl-music .lm-dock{ flex-wrap:nowrap; gap:4px; padding:3px; bottom:6px; }
   .sl-music .lm-dock .lm-roomname{ display:none; }
@@ -3906,6 +3918,7 @@ const Salon = (() => {
             <button class="lm-btn lm-landbtn" type="button">⤢ 가로로 크게</button>
           </div>
         </div>
+        <div class="lm-zoom"><button class="lm-zbtn" type="button" data-z="-1" aria-label="작게">－</button><button class="lm-zbtn" type="button" data-z="1" aria-label="크게">＋</button></div>
         <div class="lm-below">
           <div class="lm-plate"></div>
           <div class="lm-shelf"></div>
@@ -3928,6 +3941,12 @@ const Salon = (() => {
       /* ⭐ 1209 소로 — 폰 세로: 「▾ 레코드장」 대신 「⤢ 가로로 크게」. 방 그림을 통째로 90도 돌려 화면 가득 —
          스크린 · 진공관 · VU 바늘 · 스피커가 한 몸으로 돌아간다(영상만 떼어 내지 않는다). 폰을 눕혀 본다.
          ⚠ 영상 iframe 은 옮기지 않는다 — 감싼 방의 모양만 바꾼다(옮기면 다시 받는다). */
+      /* 확대 — 1 → 1.35 → 1.7 → 2.1배. 키운 뒤 스크린과 앰프 사이(그림의 50% · 42%)가 화면 가운데 오게 굴린다 */
+      box.querySelectorAll('.lm-zbtn').forEach(b => b.onclick = (e)=>{
+        e.stopPropagation();
+        LM_ZI = Math.max(0, Math.min(LM_ZS.length - 1, LM_ZI + Number(b.dataset.z)));
+        lmZoomApply(box, true);
+      });
       box.querySelector('.lm-landbtn').onclick = (e)=>{
         e.stopPropagation();
         const on = box.classList.toggle('lm-land');
@@ -3943,9 +3962,22 @@ const Salon = (() => {
     box.scrollTop = 0;
     requestAnimationFrame(()=> root.classList.add('listening'));
   }
+  const LM_ZS = [1, 1.35, 1.7, 2.1]; let LM_ZI = 0;
+  function lmZoomApply(box, center){
+    const room = box.querySelector('.lm-room'); if (!room) return;
+    room.style.setProperty('--lm-z', LM_ZS[LM_ZI]);
+    const bs = box.querySelectorAll('.lm-zbtn');
+    if (bs[0]) bs[0].disabled = LM_ZI === 0;
+    if (bs[1]) bs[1].disabled = LM_ZI === LM_ZS.length - 1;
+    if (!center) return;
+    requestAnimationFrame(()=>{
+      const cx = room.offsetLeft + room.offsetWidth * 0.5, cy = room.offsetTop + room.offsetHeight * 0.42;   /* 스크린보다 조금 아래 — 1.35배에서 진공관 · VU 바늘까지 한 화면 */
+      box.scrollTo({ left: Math.max(0, cx - box.clientWidth / 2), top: Math.max(0, cy - box.clientHeight / 2), behavior:'smooth' });
+    });
+  }
   function closeListen(root){
     const box = root.querySelector('.sl-music');
-    if (box){ lmStop(box); box.classList.remove('lm-land');
+    if (box){ lmStop(box); box.classList.remove('lm-land'); LM_ZI = 0; lmZoomApply(box, false); box.scrollTo({ left:0, top:0 });
               const lb = box.querySelector('.lm-landbtn'); if (lb) lb.textContent = '⤢ 가로로 크게'; }   /* 소리를 끊고 */
     root.classList.remove('listening');                               /* 그림 벽이 돌아온다 */
   }
