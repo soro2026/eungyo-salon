@@ -100,11 +100,17 @@ body.dim{--ink:#2a2116;--soft:rgba(42,33,22,.68);--dim:rgba(42,33,22,.44);--gold
 .mdate{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;color:var(--soft);margin-top:11px}
 /* ⭐ 1209 소로 — 날짜 아래 오늘의 에피그라프(비행 화면 「오늘의 한 줄」과 같은 문장).
    비어 있다가 문장이 오면 천천히 떠오른다. 못 받으면 자리 없이 접힌다 */
-.mepi{margin:20px auto 2px;max-width:290px;opacity:0;transform:translateY(4px);transition:opacity 1.4s ease,transform 1.4s ease}
+.mepi{margin:20px auto 2px;max-width:290px;opacity:0;transition:opacity .5s ease}
 .mepi:empty{display:none}
-.mepi.in{opacity:1;transform:none}
+.mepi.in{opacity:1}
 .mepi .el{display:block;font-weight:300;font-size:14.5px;line-height:1.85;color:var(--ink);letter-spacing:.01em;word-break:keep-all}
-.mepi .es{display:block;margin-top:9px;font-size:11px;letter-spacing:.06em;color:var(--gold)}
+/* 타이핑(1209 소로) — 아직 안 친 글자는 투명하게 미리 자리를 잡아 둔다. 줄이 흔들리지 않고, 가운데 맞춤도 처음부터 제자리 */
+.mepi .gh{color:transparent}
+.mepi .tp{position:relative}
+.mepi .tp.typing::after{content:"";position:absolute;right:-3px;top:.18em;width:1px;height:1.1em;background:var(--gold);animation:mcaret .9s steps(1) infinite}
+@keyframes mcaret{50%{opacity:0}}
+.mepi .es{display:block;margin-top:9px;font-size:11px;letter-spacing:.06em;color:var(--gold);opacity:0;transition:opacity 1.2s ease}
+.mepi .es.on{opacity:1}
 
 /* ── 아뮈즈부슈 ── */
 .amuse{
@@ -474,7 +480,7 @@ function render(){
      그런 줄이 아직 없으면 날짜 없는 옛 줄만으로 KST 날수 mod n 순환(안전망).
    ⚠ 접는 자리는 사람이 고른다 — body 의 첫 \n 에서 한 번만 접고, 나머지 \n 은 띄어쓰기로.
    ⚠ textContent 만 쓴다 — 남의 글이 코드가 되지 않게. */
-var EPI = null;
+var EPI = null, EPI_TYPED = false;
 async function loadEpi(){
   if (!EPI){
     try{
@@ -496,9 +502,42 @@ async function loadEpi(){
   var body = String(EPI.body).trim(), cut = body.indexOf("\n");
   var lines = cut > 0 ? [body.slice(0, cut).trim(), body.slice(cut + 1).replace(/\s*\n\s*/g, " ").trim()] : [body];
   el.innerHTML = "";
-  lines.forEach(function(t){ var sp = document.createElement("span"); sp.className = "el"; sp.textContent = t; el.appendChild(sp); });
-  if (EPI.source){ var so = document.createElement("span"); so.className = "es"; so.textContent = "— " + EPI.source; el.appendChild(so); }
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("in"); }); });
+  var rows = lines.map(function(t){
+    var sp = document.createElement("span"), tp = document.createElement("span"), gh = document.createElement("span");
+    sp.className = "el"; tp.className = "tp"; gh.className = "gh"; gh.textContent = t;
+    sp.appendChild(tp); sp.appendChild(gh); el.appendChild(sp);
+    return { tp:tp, gh:gh, ch:Array.from(t) };
+  });
+  var so = null;
+  if (EPI.source){ so = document.createElement("span"); so.className = "es"; so.textContent = "— " + EPI.source; el.appendChild(so); }
+  var still = EPI_TYPED;
+  try { still = still || window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){}
+  if (still){   /* 한 번 친 뒤 다시 그릴 때(로그인 · 새로 그리기)와 움직임 줄이기를 고른 분께는 통째로 */
+    rows.forEach(function(r){ r.tp.textContent = r.ch.join(""); r.gh.textContent = ""; });
+    if (so) so.classList.add("on");
+    el.classList.add("in"); return;
+  }
+  /* ⭐ 1209 소로 — 타이핑으로. 한 글자 85ms · 줄 사이 숨 400ms · 끝나면 출처가 떠오른다 */
+  EPI_TYPED = true;
+  el.classList.add("in");
+  var li = 0, ci = 0;
+  function step(){
+    if (!el.isConnected) return;                       /* 차림표가 다시 그려졌으면 여기서 멈춘다 */
+    var r = rows[li];
+    if (!r){ if (so) so.classList.add("on"); return; }
+    r.tp.classList.add("typing");
+    if (ci < r.ch.length){
+      ci++;
+      r.tp.textContent = r.ch.slice(0, ci).join("");
+      r.gh.textContent = r.ch.slice(ci).join("");
+      setTimeout(step, r.ch[ci-1] === " " ? 40 : 85);
+      return;
+    }
+    r.tp.classList.remove("typing");
+    li++; ci = 0;
+    setTimeout(step, rows[li] ? 400 : 250);
+  }
+  setTimeout(step, 450);
 }
 
 function listHtml(rows){
