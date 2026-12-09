@@ -310,7 +310,7 @@ var U = {
   stadium:  {name:"EG스타디움", latin:"Stadium", note:"하루 10분, 9칸에서 고르는 한 경기",
              go:"stadium_v2.html"},
   museum:   {name:"EG뮤세움", latin:"Mouseion", note:"나에게 스며든 교양이 쌓이는 서재",
-             after:"hr", go:"museum.html"},
+             after:"hr", go:"bibliotheca.html", today:"museum"},   /* 1209 — 옛 museum.html 아님. 오늘의 서고로 */
   constella:{name:"EG콘스텔라티오", latin:"Constellatio",
              note:"별로 빛나는 위대한 지성과 별을 품은 콩파뇽\n별을 누르면 별 카드와 별 탐구 페이지로",
              after:"hr", go:"constella.html"},
@@ -386,6 +386,20 @@ function dstamp(){ var n=egSky.parts();
   return n.y+"."+pad(n.mo)+"."+pad(n.d)+" ("+DOW[n.dow]+")"; }
 function today(){ return egSky.today(); }
 function go(url){ if(url) location.href = url; }
+/* ⭐ 1209 — 뮤세움은 날마다 서고가 바뀐다. 앱 타륜(terra 0926b)과 같은 셈:
+   terra_pins 의 museum 을 sort 로 세우고 KST 날수로 돌린다. 못 받으면 서고 기본(트리니티)으로. */
+async function goTodayLibrary(){
+  var url = "bibliotheca.html";
+  try{
+    var r = await supa.from("terra_pins").select("code,sort").eq("kind","museum").order("sort",{ascending:true});
+    var ms = (r && r.data) || [];
+    if (ms.length){
+      var day = Math.floor((Date.now() + 9*3600*1000) / 86400000);
+      url = "bibliotheca.html?code=" + encodeURIComponent(ms[((day % ms.length) + ms.length) % ms.length].code);
+    }
+  }catch(e){}
+  location.href = url;
+}
 
 /* ══ 차림표 그리기 ══ */
 function render(){
@@ -479,6 +493,7 @@ function wire(){
       return;
     }
     if (u.soon) return;                 /* 거절이 아니라 예고. 아무 일도 안 일어난다 */
+    if (u.today === "museum"){ goTodayLibrary(); return; }
     go(u.go);
   });
 
