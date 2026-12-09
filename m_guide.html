@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0C10">
+<title>EG가이드북</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@400;700;800&family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   m_guide.html — 모바일 EG · 가이드북 (1209 소로)
+   ⭐ 노트북 책(whitepaper.html)은 994×718 펼침 한 벌을 줄여 그리는 집이라
+     폰에서는 글자가 5pt로 줄고 오른쪽 면이 잘렸다. 폰은 책장을 넘기지 않고
+     꼭지 하나를 위아래로 흘려 읽는다 — 차례 → 꼭지 → 「다음 꼭지」.
+   ⭐ 원고 · 삽화 · 차례는 노트북 책과 한 벌이다. 서고(eg_guidebook ·
+     eg_guidebook_plates)를 같은 앞단(wp_stream.js buildStream)으로 받아,
+     면을 나누는 단계(wp_paginate)만 건너뛴다. 그래서 그림 자리가 같다.
+   삽화 넷 — 전면 · 펼침은 자르지 않고 원본 그대로 폭에 맞춘다.
+             반면은 노트북과 같은 363:231, 띠는 497:132 로 자른다(제 crop 값 그대로).
+             그림은 화면에 다가올 때 받는다(loading=lazy).
+   ⚠ 낭독 단추(🔈)는 이번 판에 없다.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{ --paper:#F8F4EB; --ink:#1A1916; --ash:#8B8478; --navy:#16243D; --gold:#D8A836;
+       --endp:#C49B30; --brown:#8A6414; --pad:22px; }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html,body{ margin:0; padding:0; background:#0B0C10; }
+body{ font-family:'Gowun Batang',serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
+a{ color:inherit; text-decoration:none; }
+button{ font-family:inherit; }
+
+#paper{ max-width:640px; margin:0 auto; background:var(--paper); min-height:100vh; min-height:100dvh;
+        padding-bottom:calc(env(safe-area-inset-bottom) + 36px); }
+
+/* 윗줄 — 늘 붙어 있다 */
+#bar{ position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; min-height:46px;
+      padding:calc(env(safe-area-inset-top) + 4px) 14px 4px;
+      background:rgba(248,244,235,.96); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+      border-bottom:1px solid rgba(26,25,22,.10); }
+#bar .back{ font-size:14px; color:var(--brown); padding:8px 2px; background:none; border:0; cursor:pointer; white-space:nowrap; }
+#bar .here{ flex:1; min-width:0; text-align:right; font-size:12px; color:var(--ash); letter-spacing:.04em;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+#boot{ padding:120px 20px; text-align:center; color:var(--ash); font-size:14px; letter-spacing:.1em; line-height:1.9; }
+
+/* ── 차례 ─────────────────────────────────────────────── */
+#toc{ display:none; padding:8px var(--pad) 10px; }
+.ttl{ text-align:center; margin:26px 0 6px; }
+.ttl .la{ font-family:'EB Garamond',serif; font-size:12px; letter-spacing:.42em; text-indent:.42em; color:var(--brown); }
+.ttl .ko{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:26px; letter-spacing:.06em; margin-top:8px; }
+.ttl .ln{ width:72px; height:1px; background:rgba(138,100,20,.45); margin:16px auto 0; }
+.lead{ font-size:13.5px; line-height:1.85; color:#5C5446; text-align:center; margin:14px 0 18px; word-break:keep-all; }
+#resume{ display:none; width:100%; margin:0 0 18px; padding:13px 14px; border:1px solid rgba(138,100,20,.40);
+         border-radius:10px; background:#FFFDF7; color:var(--ink); font-size:14.5px; text-align:left; cursor:pointer; }
+#resume .k{ display:block; font-size:11.5px; color:var(--brown); letter-spacing:.08em; margin-bottom:3px; }
+#list{ padding-bottom:12px; }
+#list .e{ display:flex; align-items:baseline; gap:12px; padding:9px 4px; border-bottom:1px solid rgba(26,25,22,.07);
+          cursor:pointer; word-break:keep-all; }
+#list .e:active{ background:rgba(138,100,20,.08); }
+#list .e .n{ font-family:'EB Garamond',serif; font-size:12px; letter-spacing:.14em; color:var(--ash); width:34px; flex:0 0 auto; }
+#list .e .t{ flex:1 1 auto; font-size:15.5px; line-height:1.55; }
+#list .ch{ margin-top:18px; border-bottom:1px solid rgba(138,100,20,.30); }
+#list .ch .n{ color:var(--brown); font-size:15px; letter-spacing:.2em; }
+#list .ch .t{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:18px; }
+#list .un{ padding-left:50px; }
+#list .un .t{ font-size:14.5px; color:#5C5446; }
+#list .here{ background:rgba(138,100,20,.12); box-shadow:inset 3px 0 0 var(--brown); }
+
+/* ── 꼭지 ─────────────────────────────────────────────── */
+#read{ display:none; padding:0 var(--pad); }
+
+/* 장 머리 — 노트북 책의 남색 장 표지를 한 띠로 */
+.chap{ position:relative; margin:0 calc(-1 * var(--pad)); height:300px; background:var(--navy); color:#F2EDE1; overflow:hidden; }
+.chap::before, .course::before{ content:''; position:absolute; inset:0; }
+.chap::before{ background:repeating-linear-gradient(52deg,rgba(255,246,226,0.030) 0 1px,rgba(255,246,226,0) 1px 9px); }
+.chap .cn, .course .cn{ position:absolute; right:30px; top:40px; text-align:right; font-family:'EB Garamond',serif;
+          font-weight:500; letter-spacing:.52em; text-indent:.52em; line-height:1; }
+.chap .cn{ font-size:19px; color:var(--gold); }
+.arr{ position:relative; height:2px; margin:18px 0 0 auto; }
+.arr::after{ content:''; position:absolute; right:0; top:-6px; width:12px; height:12px;
+             border-top:2px solid currentColor; border-right:2px solid currentColor; transform:rotate(45deg); }
+.chap .arr{ width:96px; background:var(--gold); color:var(--gold); }
+.chap .cname, .course .cname{ position:absolute; right:26px; top:108px; writing-mode:vertical-rl;
+          font-family:'Nanum Myeongjo',serif; font-weight:800; letter-spacing:.22em; }
+.chap .cname{ font-size:38px; }
+.chap .foot, .course .foot{ position:absolute; left:30px; bottom:40px; width:110px; height:2px; opacity:.6; }
+.chap .foot{ background:var(--gold); }
+
+/* 차림 머리 — 노랑 색지 */
+.course{ position:relative; margin:0 calc(-1 * var(--pad)); height:250px; background:var(--endp); color:var(--navy); overflow:hidden; }
+.course::before{ background:repeating-linear-gradient(52deg,rgba(90,66,14,0.16) 0 1px,rgba(90,66,14,0) 1px 8px); }
+.course .cn{ font-size:15px; }
+.course .arr{ width:84px; height:1.5px; background:var(--navy); color:var(--navy); }
+.course .arr::after{ border-width:1.5px; }
+.course .cname{ font-size:30px; top:96px; }
+.course .foot{ height:1.5px; background:var(--navy); }
+
+/* 절 머리 */
+.head{ padding:40px 0 22px; }
+.head .hn{ font-family:'EB Garamond',serif; font-size:12px; letter-spacing:.3em; color:var(--ash); line-height:26px; }
+.head .ht{ font-family:'Nanum Myeongjo',serif; font-weight:700; font-size:24px; letter-spacing:.06em; line-height:1.4; word-break:keep-all; }
+.chap + .head, .course + .head{ padding-top:30px; }
+.chap + .txt, .course + .txt{ padding-top:34px; }
+
+/* 본문 — 노트북 책과 같은 결: 17px · 줄 간격 넉넉히 · 첫 줄 들여쓰기 */
+.txt p{ margin:0; font-size:17px; line-height:1.95; letter-spacing:-0.012em; text-indent:1em; word-break:keep-all; overflow-wrap:break-word; }
+.txt p b, .txt em{ font-style:normal; font-weight:700; }
+.txt .big{ margin:1.5em 0; font-size:22px; line-height:1.8; letter-spacing:-0.025em; text-indent:-0.14em; }
+.txt .q{ font-size:1.44em; vertical-align:-0.06em; letter-spacing:-0.02em; }
+.txt .verse{ margin:2.1em 0 1.9em; text-align:center; font-size:21px; line-height:1.9; letter-spacing:.02em; word-break:keep-all; }
+.txt .verse.disp{ font-family:'Nanum Myeongjo',serif; font-weight:800; }
+.txt .solo{ margin:2.4em 0; text-align:center; font-size:24px; line-height:1.75; letter-spacing:-0.01em; word-break:keep-all; }
+.txt .sub{ margin:2.2em 0 .7em; font-family:'Nanum Myeongjo',serif; font-weight:700; font-size:19px; letter-spacing:.04em; line-height:1.5; }
+
+/* 삽화 — 판면을 벗어나 폭을 다 쓴다 */
+.txt figure{ margin:1.9em calc(-1 * var(--pad)); background:#EFE8DA; }
+.txt figure img{ display:block; width:100%; opacity:0; transition:opacity .35s ease; }
+.txt figure img.in{ opacity:1; }
+.txt figure.full img, .txt figure.spread img{ height:auto; }
+.txt figure.half img, .txt figure.band img{ height:100%; object-fit:cover; }
+.txt figure.half{ aspect-ratio:363 / 231; }
+.txt figure.band{ aspect-ratio:497 / 132; }
+.txt figure.half, .txt figure.band{ overflow:hidden; }
+
+/* 꼭지 끝 — 다음 꼭지 */
+.nx{ margin:44px 0 6px; padding-top:22px; border-top:1px solid rgba(26,25,22,.12); }
+.nx .next{ display:flex; align-items:center; gap:12px; width:100%; padding:15px 16px; border-radius:12px;
+           background:var(--navy); color:#F2EDE1; border:0; text-align:left; cursor:pointer; }
+.nx .next .lb{ display:block; font-size:11.5px; letter-spacing:.1em; color:var(--gold); margin-bottom:3px; }
+.nx .next .nm{ display:block; font-size:16px; line-height:1.45; word-break:keep-all; }
+.nx .next .ar{ margin-left:auto; font-size:20px; color:var(--gold); }
+.nx .row{ display:flex; justify-content:space-between; margin-top:14px; }
+.nx .row button{ background:none; border:0; color:var(--brown); font-size:14px; padding:8px 2px; cursor:pointer; }
+.nx .end{ text-align:center; font-size:13.5px; color:var(--ash); margin:6px 0 4px; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<div id="paper">
+  <div id="bar">
+    <a class="back" id="toMenu" href="m.html">← 차림표로</a>
+    <button class="back" id="toToc" style="display:none">← 차례</button>
+    <span class="here" id="here"></span>
+  </div>
+  <div id="boot">서고에서 원고를 받는 중입니다</div>
+
+  <div id="toc">
+    <div class="ttl"><div class="la">GUIDEBOOK</div><div class="ko">EG가이드북</div><div class="ln"></div></div>
+    <div class="lead">EG유니버스에 처음 들어서는 분을 위해 쓴 글입니다.<br>꼭지를 누르면 그 자리부터 읽습니다.</div>
+    <button id="resume"><span class="k">이어 읽기</span><span id="resumeName"></span></button>
+    <div id="list"></div>
+  </div>
+
+  <div id="read"></div>
+</div>
+
+<script src="wp_stream.js?v=0929"></script>
+<script>
+(function(){
+  "use strict";
+  var SUPA  = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
+  var KEY   = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
+  var ASSET = SUPA + "/storage/v1/object/public/guidebook-assets/";
+  var SAVE  = "eg_mguide_at";      /* 마지막에 읽던 꼭지와 글줄 { slug, i } */
+
+  var boot = document.getElementById("boot");
+  var tocEl = document.getElementById("toc"), readEl = document.getElementById("read");
+  var listEl = document.getElementById("list");
+  var toMenu = document.getElementById("toMenu"), toToc = document.getElementById("toToc");
+  var hereEl = document.getElementById("here");
+
+  var SEGS = [], BY = {};
+  var cur = null;                 /* 지금 펼친 꼭지 */
+  var fromToc = false;            /* 차례에서 들어왔으면 「← 차례」는 뒤로 가기 */
+  var wantAnchor = null;          /* 이어 읽기 — 이 글줄로 */
+  var tocY = 0;
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+
+  /* **강조** → 굵게 (노트북 책 node() 와 같은 일) */
+  function node(text){
+    var s = String(text);
+    if (s.indexOf("**") < 0) return esc(s);
+    return s.split("**").map(function(t, i){ return i % 2 ? "<b>" + esc(t) + "</b>" : esc(t); }).join("");
+  }
+  /* 확 키운 대사의 겹따옴표는 한 치 크게 */
+  function quoteNode(text){
+    var s = String(text);
+    var open = s.charAt(0) === "“", close = s.charAt(s.length - 1) === "”";
+    if (!open && !close) return node(s);
+    var mid = s.slice(open ? 1 : 0, close ? s.length - 1 : s.length);
+    return (open ? '<span class="q">“</span>' : "") + node(mid) + (close ? '<span class="q">”</span>' : "");
+  }
+
+  function load(){
+    try { return JSON.parse(localStorage.getItem(SAVE) || "null"); } catch(e){ return null; }
+  }
+  function save(o){ try { localStorage.setItem(SAVE, JSON.stringify(o)); } catch(e){} }
+
+  /* ── 서고에서 받아 꼭지로 나눈다 ──────────────────────────
+     buildStream 이 내놓는 흐름(장 · 차림 · 절 · 문단 · 삽화)을
+     「장」「절」 표식에서 끊어 꼭지 하나씩으로 묶는다. 본문이 없는 장(Ⅰ 허기 등)은
+     따로 꼭지가 되지 않고, 다음 절 머리 위에 장 띠로 선다. */
+  function split(stream){
+    var segs = [], seg = null, chap = null, course = false;
+    function open(o){ seg = o; segs.push(seg); }
+    stream.forEach(function(it){
+      if (it.k === "chapter"){
+        chap = { slug: it.slug, num: it.num, name: it.name };
+        open({ slug: it.slug, kind: "chapter", num: it.num, name: it.name, chap: chap, items: [] });
+        return;
+      }
+      if (it.k === "course"){ course = true; return; }
+      if (it.k === "section"){
+        var withChap = false;
+        if (seg && seg.kind === "chapter" && !seg.items.length){ segs.pop(); withChap = true; }
+        open({ slug: it.slug, kind: it.num ? "section" : "unit", num: it.num, name: it.name,
+               chap: chap, course: course, withChap: withChap, items: [] });
+        course = false; return;
+      }
+      if (seg) seg.items.push(it);
+    });
+    return segs.filter(function(s){ return s.items.length || s.kind !== "chapter"; });
+  }
+
+  function label(s){ return (s.num ? s.num + " " : "") + s.name; }
+
+  /* ── 차례 ─────────────────────────────────────────────── */
+  function buildToc(){
+    var html = [];
+    var seen = {};
+    SEGS.forEach(function(s, i){
+      if (s.chap && !seen[s.chap.slug]){
+        seen[s.chap.slug] = 1;
+        html.push('<a class="e ch" data-i="' + i + '"><span class="n">' + esc(s.chap.num) + '</span><span class="t">' + esc(s.chap.name) + '</span></a>');
+        if (s.kind === "chapter") return;     /* 본문 있는 장(0 · Ⅶ)은 장 줄이 곧 꼭지 */
+      }
+      html.push('<a class="e ' + (s.kind === "unit" ? "un" : "se") + '" data-i="' + i + '">'
+        + (s.kind === "unit" ? "" : '<span class="n">' + esc(s.num || "") + '</span>')
+        + '<span class="t">' + esc(s.name) + '</span></a>');
+    });
+    listEl.innerHTML = html.join("");
+  }
+
+  function markToc(){
+    var at = load();
+    listEl.querySelectorAll(".here").forEach(function(e){ e.classList.remove("here"); });
+    var rb = document.getElementById("resume");
+    if (at && BY[at.slug]){
+      var k = SEGS.indexOf(BY[at.slug]);
+      var rows = listEl.querySelectorAll('[data-i="' + k + '"]');
+      if (rows.length) rows[rows.length - 1].classList.add("here");
+      document.getElementById("resumeName").textContent = label(BY[at.slug]);
+      rb.style.display = "block";
+    } else rb.style.display = "none";
+  }
+
+  listEl.addEventListener("click", function(e){
+    var row = e.target.closest(".e"); if (!row) return;
+    var s = SEGS[+row.getAttribute("data-i")]; if (!s) return;
+    tocY = window.scrollY;
+    fromToc = true; wantAnchor = null;
+    location.hash = s.slug;
+  });
+  document.getElementById("resume").addEventListener("click", function(){
+    var at = load(); if (!at || !BY[at.slug]) return;
+    tocY = window.scrollY;
+    fromToc = true; wantAnchor = at.i;
+    location.hash = at.slug;
+  });
+
+  /* ── 꼭지 한 편 ───────────────────────────────────────── */
+  function figure(it, i){
+    var cls = it.k === "full" ? "full" : it.k === "spread" ? "spread" : (it.band ? "band" : "half");
+    /* 전면 · 펼침은 자르지 않는다 — 받기 전 자리만 어림으로 잡아 두고, 오면 제 비율로 */
+    var hold = cls === "full" ? ' style="aspect-ratio:2 / 3"' : cls === "spread" ? ' style="aspect-ratio:7 / 5"' : "";
+    var pos = (cls === "half" || cls === "band") ? ' style="object-position:' + esc(it.focus || "center 50%") + '"' : "";
+    return '<figure class="' + cls + '" data-i="' + i + '"><img src="' + esc(ASSET + it.src) + '" alt="" loading="lazy" decoding="async"'
+      + hold + pos + '></figure>';
+  }
+
+  function item(it, i){
+    var a = ' data-i="' + i + '"';
+    switch (it.k){
+      case "p":     return "<p" + a + ">" + node(it.text) + "</p>";
+      case "sub":   return '<div class="sub"' + a + ">" + esc(it.text) + "</div>";
+      case "big":   return '<p class="big"' + a + ">" + String(it.text).split(" / ").map(quoteNode).join("<br>") + "</p>";
+      case "verse": return '<div class="verse' + (it.display ? " disp" : "") + '"' + a + ">"
+                      + (it.lines || []).map(function(v){ return "<div>" + node(v) + "</div>"; }).join("") + "</div>";
+      case "solo":  return '<div class="solo"' + a + ">"
+                      + (it.lines || []).map(function(v){ return "<div>" + quoteNode(v) + "</div>"; }).join("") + "</div>";
+      case "full": case "spread": case "fig": return figure(it, i);
+    }
+    return "";
+  }
+
+  function chapBand(c){
+    return '<div class="chap"><div class="cn">' + esc(c.num) + '<div class="arr"></div></div>'
+      + '<div class="cname">' + esc(c.name) + '</div><div class="foot"></div></div>';
+  }
+  function courseBand(s){
+    return '<div class="course"><div class="cn">' + esc(s.num || "") + '<div class="arr"></div></div>'
+      + '<div class="cname">' + esc(s.name) + '</div><div class="foot"></div></div>';
+  }
+
+  function showSeg(s){
+    cur = s;
+    var k = SEGS.indexOf(s), nx = SEGS[k + 1], pv = SEGS[k - 1];
+    var h = "";
+    if (s.kind === "chapter") h += chapBand(s.chap);
+    else {
+      if (s.withChap) h += chapBand(s.chap);
+      if (s.course) h += courseBand(s);
+      else h += '<div class="head">' + (s.num ? '<div class="hn">' + esc(s.num) + '</div>' : "")
+              + '<div class="ht">' + esc(s.name) + '</div></div>';
+    }
+    h += '<div class="txt">' + s.items.map(item).join("") + "</div>";
+    h += '<nav class="nx">'
+      + (nx ? '<button class="next" data-go="' + esc(nx.slug) + '"><span><span class="lb">다음 꼭지</span>'
+              + '<span class="nm">' + esc(label(nx)) + '</span></span><span class="ar">→</span></button>'
+            : '<div class="end">마지막 꼭지입니다</div>')
+      + '<div class="row">' + (pv ? '<button data-go="' + esc(pv.slug) + '">← 이전 꼭지</button>' : "<span></span>")
+      + '<button data-toc="1">차례로</button></div></nav>';
+    readEl.innerHTML = h;
+
+    readEl.querySelectorAll("figure img").forEach(function(img){
+      img.addEventListener("load", function(){
+        var f = img.parentNode;
+        if ((f.classList.contains("full") || f.classList.contains("spread")) && img.naturalWidth)
+          img.style.aspectRatio = img.naturalWidth + " / " + img.naturalHeight;
+        img.classList.add("in");
+      });
+      img.addEventListener("error", function(){ img.parentNode.style.display = "none"; });
+    });
+
+    tocEl.style.display = "none"; readEl.style.display = "block";
+    toMenu.style.display = "none"; toToc.style.display = "";
+    hereEl.textContent = s.chap ? (s.chap.num + " · " + s.chap.name) : "";
+    document.title = s.name + " · EG가이드북";
+
+    if (wantAnchor != null){ toAnchor(wantAnchor); wantAnchor = null; }
+    else window.scrollTo(0, 0);
+    save({ slug: s.slug, i: 0 });
+  }
+
+  /* 이어 읽기 — 그 글줄로. 위에서 그림이 늦게 와 밀어내면 몇 초 동안 다시 맞춘다 */
+  function toAnchor(i){
+    var el = readEl.querySelector('[data-i="' + i + '"]');
+    if (!el){ window.scrollTo(0, 0); return; }
+    var bar = document.getElementById("bar").offsetHeight;
+    var touched = false, until = Date.now() + 4000;
+    function put(){ window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bar - 12); }
+    put();
+    ["touchstart", "wheel"].forEach(function(ev){
+      window.addEventListener(ev, function(){ touched = true; }, { once: true, passive: true });
+    });
+    readEl.querySelectorAll("figure img").forEach(function(img){
+      if (!(img.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+      img.addEventListener("load", function(){ if (!touched && Date.now() < until) put(); });
+    });
+  }
+
+  readEl.addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-toc")){ backToToc(); return; }
+    var slug = b.getAttribute("data-go");
+    if (slug && BY[slug]){ wantAnchor = null; location.replace("#" + slug); }
+  });
+
+  function showToc(){
+    cur = null;
+    readEl.style.display = "none"; readEl.innerHTML = "";
+    tocEl.style.display = "block";
+    toMenu.style.display = ""; toToc.style.display = "none";
+    hereEl.textContent = "";
+    document.title = "EG가이드북";
+    markToc();
+    window.scrollTo(0, tocY);
+  }
+
+  function backToToc(){
+    if (fromToc){ fromToc = false; history.back(); return; }
+    history.replaceState(null, "", location.pathname + location.search);
+    showToc();
+  }
+  toToc.addEventListener("click", backToToc);
+
+  function route(){
+    var slug = decodeURIComponent((location.hash || "").slice(1));
+    if (slug && BY[slug]) showSeg(BY[slug]);
+    else { fromToc = false; showToc(); }
+  }
+  window.addEventListener("hashchange", route);
+
+  /* 어디까지 읽었나 — 윗줄 바로 아래 걸린 글줄을 적어 둔다 */
+  var tick = 0;
+  window.addEventListener("scroll", function(){
+    if (!cur || tick) return;
+    tick = setTimeout(function(){
+      tick = 0; if (!cur) return;
+      var bar = document.getElementById("bar").offsetHeight, i = 0;
+      var els = readEl.querySelectorAll(".txt [data-i]");
+      for (var k = 0; k < els.length; k++){
+        if (els[k].getBoundingClientRect().bottom > bar + 8){ i = +els[k].getAttribute("data-i"); break; }
+      }
+      save({ slug: cur.slug, i: i });
+    }, 400);
+  }, { passive: true });
+
+  function fetchTable(name, query){
+    return fetch(SUPA + "/rest/v1/" + name + "?" + query, { headers: { apikey: KEY, Authorization: "Bearer " + KEY } })
+      .then(function(r){ if (!r.ok) throw new Error(name + " " + r.status); return r.json(); });
+  }
+
+  Promise.all([
+    fetchTable("eg_guidebook", "select=slug,ord,level,num,title,body,building,color,active&order=ord"),
+    fetchTable("eg_guidebook_plates", "select=code,slug,ord,fit,crop,path,active&order=ord")
+  ]).then(function(res){
+    var built = buildStream(res[0], res[1]);
+    SEGS = split(built.stream);
+    SEGS.forEach(function(s){ BY[s.slug] = s; });
+    buildToc();
+    boot.style.display = "none";
+    route();
+  }).catch(function(err){
+    console.warn("[EG가이드북] 원고를 못 받았습니다:", err && err.message);
+    boot.innerHTML = "원고를 받지 못했습니다.<br>잠시 뒤 다시 열어 주세요.";
+  });
+})();
+</script>
+</body>
+</html>
