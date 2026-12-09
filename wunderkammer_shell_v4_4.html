@@ -355,6 +355,11 @@ body.eg-rec .sl-music .lm-zoom{ opacity:0; pointer-events:none; }
     width:calc(min(100%, calc(100vh * 1672 / 941)) * var(--lm-z, 1));
     width:calc(min(100%, calc(100dvh * 1672 / 941)) * var(--lm-z, 1)); margin:0 auto; }
   .sl-music .lm-zoom{ display:flex; }
+  /* 레코드장은 방 아래에 그대로 있다(밀어 내리면 보인다) — 단추는 접는다(1209 소로 「없어도 될듯」) */
+  .floor-content[data-floor="1"] .sl-music .lm-dock .lm-cue{ display:none; }
+  /* ⚠ 홈 화면 웹앱을 눕히면 화면 맨 아래가 홈 바 자리라 첫 손길을 삼킨다 — 띠와 확대 단추를 그 위로 올린다 */
+  .floor-content[data-floor="1"] .sl-music .lm-dock{ bottom:calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  .sl-music .lm-zoom{ bottom:calc(env(safe-area-inset-bottom, 0px) + 10px); right:calc(env(safe-area-inset-right, 0px) + 14px); }
   /* 띠가 두 줄로 불어 VU 바늘을 덮었다 — 폰 세로와 같은 한 줄 띠로 */
   .sl-music .lm-dock{ flex-wrap:nowrap; gap:4px; padding:3px; bottom:6px; }
   .sl-music .lm-dock .lm-roomname{ display:none; }
@@ -380,6 +385,10 @@ body.eg-rec .sl-music .lm-zoom{ opacity:0; pointer-events:none; }
    한 번 누르면 멈춤/다시 · 두 번 누르면 8초 걷힘(슬라이드바가 필요할 때) · 손이 떠나면 다시 덮인다 */
 .sl-music .lm-guard{ position:absolute; inset:0; z-index:3; cursor:pointer; background:transparent; }
 .sl-music .lm-guard.off{ display:none; }
+/* ⭐ 1209 소로 「버튼이 안 먹히는 경우가 종종」 — 폰(손가락 기기)에는 유리막을 두지 않는다.
+   아이폰은 소리 있는 영상을 저절로 틀지 않는다. 판을 걸면 유튜브의 ▶ 가 뜨는데, 유리막이 그 위를 덮고 있어
+   손가락이 ▶ 에 닿지 않았다(막이 대신 보내는 「재생」 명령은 손길로 쳐 주지 않아 막힌다). 마우스가 없으니 막을 둘 까닭도 없다. */
+@media (hover:none){ .sl-music .lm-guard{ display:none !important; } }
 .sl-music .lm-hint{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
   color:#7a6644; font-size:12px; letter-spacing:.2em; padding:14px; line-height:1.9; font-style:italic; }
 .sl-music .lm-tube{ position:absolute; aspect-ratio:1; border-radius:50%; pointer-events:none; mix-blend-mode:screen; opacity:.45; transition:opacity 1.2s; }
@@ -3830,7 +3839,9 @@ const Salon = (() => {
       const st = it.start_seconds || 0;
       wall.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(it.video_id)}?autoplay=1&start=${st}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1"
         allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="${esc2(it.name)}"></iframe><div class="lm-guard"></div>`;
-      room.classList.add('playing');
+      /* 폰은 저절로 안 틀린다 — 진공관 불빛 · 바늘은 유튜브가 「재생 중」이라 알려 올 때 켠다(infoDelivery) */
+      let touch = false; try{ touch = matchMedia('(hover:none)').matches; }catch(e){}
+      if (!touch) room.classList.add('playing');
       lmWireGuard(box);
       lmListen(box);
       if (MINE) egmTell('mark', 'record_play', String(id));   /* 1202 — 미션 25 「음반 한 장」 · 내 거실에서 판을 걸었다 */
@@ -3942,6 +3953,16 @@ const Salon = (() => {
          스크린 · 진공관 · VU 바늘 · 스피커가 한 몸으로 돌아간다(영상만 떼어 내지 않는다). 폰을 눕혀 본다.
          ⚠ 영상 iframe 은 옮기지 않는다 — 감싼 방의 모양만 바꾼다(옮기면 다시 받는다). */
       /* 확대 — 1 → 1.35 → 1.7 → 2.1배. 키운 뒤 스크린과 앰프 사이(그림의 50% · 42%)가 화면 가운데 오게 굴린다 */
+      /* ⭐ 1209 소로 「눕힌 상태에서 세로 단추가 사라지고 레코드장이 뜸」 — 폰을 실제로 눕히면 이미 가로이니
+         돌려 둔 방(lm-land)을 저절로 푼다. 다시 세우면 보통 세로 화면으로 돌아온다(돌린 채 남지 않는다).
+         ⚠ 화면 회전 잠금을 켠 폰은 눕혀도 세로로 남는다 — 그때는 「⤢ 가로로 크게 · ↺ 세로로」가 그대로 일한다. */
+      try{
+        matchMedia('(orientation: landscape)').addEventListener('change', (ev)=>{
+          if (!ev.matches) return;
+          box.classList.remove('lm-land');
+          const lb = box.querySelector('.lm-landbtn'); if (lb) lb.textContent = '⤢ 가로로 크게';
+        });
+      }catch(err){}
       box.querySelectorAll('.lm-zbtn').forEach(b => b.onclick = (e)=>{
         e.stopPropagation();
         LM_ZI = Math.max(0, Math.min(LM_ZS.length - 1, LM_ZI + Number(b.dataset.z)));
