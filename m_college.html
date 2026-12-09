@@ -275,7 +275,7 @@ textarea:focus{ border-color:var(--navy); }
   function planOf(c, b){ var p = (c && c.session_plan) || (b && b.session_plan); return Array.isArray(p) ? p : []; }
 
   /* 출발 구간 — 노트북 phaseOf 와 같은 셈 */
-  function phaseOf(c){
+  var phaseOf = function(c){
     if (c.status === "held") return "held";
     if (c.status === "closed") return "closed";
     if (c.status === "running") return "running";
@@ -288,8 +288,14 @@ textarea:focus{ border-color:var(--navy); }
     if (c.confirm_end && t <= c.confirm_end) return "enrolling";
     if (c.start_date && t < c.start_date) return "prep";
     return "running";
-  }
-  var PH_ORDER = { enrolling:1, reserving:2, prep:3, running:4, held:5, teaser:6, preview:7 };   /* ⚠ 0 으로 시작하면 ||9 에서 지워진다 */
+  };
+  /* ⭐ 1209 소로 — 진도표가 없는 출발은 아직 열린 책이 아니다(『일리아스』 · 『레미제라블』).
+     서고에 「진행 중」으로 서 있어도 폰에서는 예고 맨 끝(later)에 둔다 — 지금 열린 책은 『월든』뿐 */
+  var _phaseOf = phaseOf;
+  phaseOf = function(c){ var ph = _phaseOf(c);
+    if (["enrolling","prep","running","reserving"].indexOf(ph) >= 0 && !planOf(c, BOOK[c.book_id]).length) return "later";
+    return ph; };
+  var PH_ORDER = { enrolling:1, reserving:2, prep:3, running:4, held:5, teaser:6, later:7, preview:8 };   /* ⚠ 0 으로 시작하면 ||9 에서 지워진다 */
   function homeHall(){ var h = HALLS.filter(function(x){ return x.city === homeCity; })[0] || HALLS[0]; return h ? h.id : null; }
   /* 한 책의 대표 출발 — 내 도시 현관이 먼저, 그다음 구간 순 */
   function bestCohort(bid){
@@ -460,7 +466,7 @@ textarea:focus{ border-color:var(--navy); }
             : ph === "reserving" ? "수강 신청은 " + (x.c.confirm_start ? dstr(x.c.confirm_start) + "부터" : "곧") + " 받습니다"
             : (ph === "prep" || ph === "running") ? "매주 월요일 출발"
             : ph === "held" ? "출발이 미뤄졌습니다" : "곧 문을 엽니다";
-      var bd = ph === "enrolling" ? '<span class="bd go">수강 신청 중</span>' : (ph === "teaser" ? '<span class="bd">예고</span>' : "");
+      var bd = ph === "enrolling" ? '<span class="bd go">수강 신청 중</span>' : ((ph === "teaser" || ph === "later") ? '<span class="bd">예고</span>' : "");
       return '<div class="row" data-go="b-' + b.id + '">'
         + '<div class="po" style="background-image:url(\'' + ASSET("posters/" + (posterOf[b.id] || 0) + ".webp") + '\')"></div>'
         + '<div class="m"><div class="t">『' + esc(b.title) + '』</div><div class="a">' + esc(b.author || "") + (b.weeks_raw ? " · " + esc(b.weeks_raw) : "") + '</div>'
@@ -773,7 +779,7 @@ textarea:focus{ border-color:var(--navy); }
     }
     if (fin) return fin;
     var ph = phaseOf(c), w1 = (c.start_date && c.start_date > today()) ? c.start_date : nextMonday();
-    if (ph === "teaser") return '<div class="say">수강 신청 날짜는 곧 알려 드립니다.</div>';
+    if (ph === "teaser" || ph === "later") return '<div class="say">수강 신청 날짜는 곧 알려 드립니다.</div>';
     if (ph === "reserving") return '<div class="say">수강 신청은 <b>' + (c.confirm_start ? dstr(c.confirm_start) : "곧") + '</b>부터 받습니다.<br>'
       + dstr(w1) + '부터 1주 차가 시작됩니다 · 정회원</div>';
     if (ph === "enrolling"){
