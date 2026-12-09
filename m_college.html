@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16243D">
+<title>콜레주 드 콤포스텔라</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   m_college.html — 모바일 EG · 콜레주 드 콤포스텔라 (1209 소로)
+   ⭐ 노트북 콜레주(college.html)는 대문 → 3층 건물 → 층마다 큰 그림이라 폰에서 흩어졌다.
+     폰을 여는 때는 대개 종이책 한 회차를 읽고 난 직후 — 첫 화면이 「내 강의실」이다.
+   화면   #           첫 화면 — 내 강의실(책 한 권에 카드 한 장 · 최대 세 장) · 열린 책 · 서가 · 완독한 책
+          #lab-E      내 강의실 한 권 — 진도표 · 이번 회차
+          #w-E-N      N회차 기록 쓰기 — 날씨 · 주요 내용 · 의견과 질문 → 완독 도장
+          #s-E-N      N회차 동료 흔적 — 내가 그 회차를 마쳐야 열린다(DB가 지킨다)
+          #b-B        책 한 권 — 소개 · 추천 판본 · 수강 신청 / 개설 요청
+          #shelf      273권 서가 — 일곱 갈래 · 갈래 안은 시대순
+   ⚠ 규칙은 노트북과 한 벌 — 48시간(trg_session_cooldown) · 동료 흔적 가림(eg_session_traces)
+     · 수강 신청(college_enrollments) · 개설 요청 다섯 권(college_bells) 모두 서버가 지킨다.
+   ⚠ 빼는 것 — 대문 · 층 이동 연출 · 복도 문 · 방 그림 일곱 칸(노트북에서 보는 맛으로 남긴다).
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{ --paper:#F8F4EB; --ink:#1A1916; --ash:#8B8478; --soft:#5C5446; --navy:#16243D; --gold:#D8A836;
+       --endp:#C49B30; --brown:#8A6414; --green:#3F7A4E; --line:rgba(26,25,22,.10); --pad:18px; }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html,body{ margin:0; padding:0; background:#0B0C10; }
+body{ font-family:'Gowun Batang',serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
+a{ color:inherit; text-decoration:none; }
+button{ font-family:inherit; color:inherit; }
+#paper{ max-width:640px; margin:0 auto; background:var(--paper); min-height:100vh; min-height:100dvh;
+        padding-bottom:calc(env(safe-area-inset-bottom) + 40px); }
+
+/* 윗줄 */
+#bar{ position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; min-height:46px;
+      padding:calc(env(safe-area-inset-top) + 4px) 14px 4px; background:rgba(248,244,235,.96);
+      -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+#bar .back{ font-size:14px; color:var(--brown); padding:8px 2px; background:none; border:0; cursor:pointer; white-space:nowrap; }
+#bar .here{ flex:1; min-width:0; text-align:right; font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.18em;
+            color:var(--ash); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#view{ padding:0 var(--pad); }
+.boot{ padding:110px 10px; text-align:center; color:var(--ash); font-size:14px; letter-spacing:.08em; line-height:1.9; }
+
+/* 머리 */
+.ttl{ text-align:center; margin:26px 0 4px; }
+.ttl .la{ font-family:'EB Garamond',serif; font-size:11.5px; letter-spacing:.34em; text-indent:.34em; color:var(--brown); }
+.ttl .ko{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:24px; letter-spacing:.04em; margin-top:8px; word-break:keep-all; }
+.ttl .sub{ font-size:13px; color:var(--soft); margin-top:9px; line-height:1.7; word-break:keep-all; }
+.sec{ margin:30px 0 10px; display:flex; align-items:baseline; justify-content:space-between; }
+.sec h2{ margin:0; font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:17px; letter-spacing:.04em; }
+.sec small{ font-size:12px; color:var(--ash); }
+.note{ font-size:13px; color:var(--soft); line-height:1.8; word-break:keep-all; }
+.empty{ padding:18px 14px; border:1px dashed rgba(138,100,20,.35); border-radius:12px; text-align:center;
+        font-size:13.5px; color:var(--soft); line-height:1.8; word-break:keep-all; }
+
+/* 단추 */
+.btn{ display:block; width:100%; padding:14px 14px; border:0; border-radius:12px; background:var(--navy); color:#F2EDE1;
+      font-size:15.5px; text-align:center; cursor:pointer; }
+.btn:disabled{ opacity:.45; }
+.btn.line{ background:transparent; color:var(--navy); border:1px solid rgba(22,36,61,.35); }
+.btn.gold{ background:var(--endp); color:var(--navy); }
+.btn + .btn{ margin-top:9px; }
+.lnk{ display:inline-block; margin-top:12px; font-size:14px; color:var(--brown); background:none; border:0; padding:4px 0; cursor:pointer; }
+
+/* 내 강의실 카드 */
+.card{ background:#FFFDF7; border:1px solid rgba(26,25,22,.10); border-radius:16px; overflow:hidden; margin-bottom:14px;
+       box-shadow:0 6px 18px -12px rgba(0,0,0,.35); }
+.card.rest{ opacity:.72; }
+.band{ height:96px; background:var(--navy) center 38% / cover no-repeat; position:relative; }
+.card.solo .band{ height:150px; }
+.band::after{ content:''; position:absolute; inset:0; background:linear-gradient(to bottom,rgba(0,0,0,0) 40%,rgba(0,0,0,.35)); }
+.band .lab{ position:absolute; left:14px; bottom:10px; z-index:1; font-family:'EB Garamond',serif; font-size:11px;
+            letter-spacing:.24em; color:rgba(255,253,247,.92); }
+.cb{ padding:14px 16px 16px; }
+.cbook{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:19px; line-height:1.4; word-break:keep-all; }
+.cbook small{ display:block; font-family:'Gowun Batang',serif; font-weight:400; font-size:12.5px; color:var(--ash); margin-top:2px; }
+.meter{ display:flex; flex-wrap:wrap; gap:4px; margin:12px 0 4px; }
+.meter i{ width:10px; height:10px; border-radius:50%; border:1px solid rgba(26,25,22,.25); display:block; }
+.meter i.d{ background:var(--green); border-color:var(--green); }
+.meter i.o{ background:linear-gradient(90deg,var(--endp) 50%,transparent 50%); border-color:var(--endp); }
+.mtxt{ font-size:12.5px; color:var(--soft); }
+.mtxt b{ color:var(--ink); }
+.now{ margin:12px 0 12px; padding:11px 12px; border-radius:10px; background:rgba(196,155,48,.10); }
+.now .k{ font-size:11.5px; letter-spacing:.08em; color:var(--brown); }
+.now .t{ font-size:15.5px; margin-top:3px; line-height:1.5; word-break:keep-all; }
+.now .r{ font-size:12.5px; color:var(--soft); margin-top:3px; line-height:1.6; word-break:keep-all; }
+.state{ font-size:13.5px; color:var(--soft); line-height:1.7; margin:0 0 12px; word-break:keep-all; }
+.state b{ color:var(--ink); }
+
+/* 목록 줄 — 열린 책 · 서가 */
+.row{ display:flex; align-items:center; gap:12px; padding:11px 2px; border-bottom:1px solid var(--line); cursor:pointer; }
+.row:active{ background:rgba(138,100,20,.07); }
+.row .po{ width:54px; height:76px; flex:0 0 auto; border-radius:4px; background:#E9E1CF center / cover no-repeat; }
+.row .sp{ width:22px; height:72px; flex:0 0 auto; object-fit:contain; }
+.row .m{ flex:1 1 auto; min-width:0; }
+.row .t{ font-size:15.5px; line-height:1.45; word-break:keep-all; }
+.row .a{ font-size:12px; color:var(--ash); margin-top:2px; }
+.row .s{ font-size:12px; color:var(--brown); margin-top:4px; word-break:keep-all; }
+.row .bd{ flex:0 0 auto; font-size:11.5px; padding:4px 8px; border-radius:20px; background:#EFE8DA; color:var(--soft); white-space:nowrap; }
+.row .bd.go{ background:var(--navy); color:#F2EDE1; }
+.row .bd.bell{ background:transparent; border:1px solid rgba(138,100,20,.35); color:var(--brown); }
+
+/* 강의실 한 권 */
+.hero{ margin:0 calc(-1 * var(--pad)); height:190px; background:var(--navy) center 38% / cover no-repeat; position:relative; }
+.hero::after{ content:''; position:absolute; inset:0; background:linear-gradient(to bottom,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)); }
+.hero .in{ position:absolute; left:var(--pad); right:var(--pad); bottom:14px; z-index:1; color:#FFFDF7; }
+.hero .in .lab{ font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.24em; opacity:.9; }
+.hero .in .t{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:23px; line-height:1.35; margin-top:4px; word-break:keep-all; }
+.hero .in .a{ font-size:12.5px; opacity:.85; margin-top:2px; }
+.plan{ margin-top:6px; }
+.pr{ display:flex; gap:10px; align-items:flex-start; padding:11px 2px; border-bottom:1px solid var(--line); }
+.pr.tap{ cursor:pointer; }
+.pr.tap:active{ background:rgba(138,100,20,.07); }
+.pr .sg{ width:14px; flex:0 0 auto; font-size:12px; line-height:1.6; text-align:center; color:var(--ash); }
+.pr .sg.d{ color:var(--green); } .pr .sg.o{ color:var(--endp); }
+.pr .n{ font-family:'EB Garamond',serif; font-size:13px; letter-spacing:.08em; color:var(--ash); width:24px; flex:0 0 auto; line-height:1.6; }
+.pr .m{ flex:1; min-width:0; }
+.pr .t{ font-size:14.5px; line-height:1.55; word-break:keep-all; }
+.pr .r{ font-size:12px; color:var(--ash); line-height:1.55; margin-top:2px; word-break:keep-all; }
+.pr .go{ font-size:12px; color:var(--brown); white-space:nowrap; line-height:1.6; }
+.pr.cur{ background:rgba(196,155,48,.10); }
+
+/* 기록 쓰기 */
+.wh{ padding:22px 0 6px; }
+.wh .k{ font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.24em; color:var(--brown); }
+.wh .t{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:21px; line-height:1.4; margin-top:6px; word-break:keep-all; }
+.wh .r{ font-size:13px; color:var(--soft); margin-top:6px; line-height:1.7; word-break:keep-all; }
+.q{ margin:24px 0 10px; font-size:15px; font-weight:700; }
+.q small{ font-weight:400; color:var(--ash); font-size:12.5px; }
+.lv{ display:flex; gap:8px; }
+.lv label{ flex:1; }
+.lv input{ position:absolute; opacity:0; pointer-events:none; }
+.lv span{ display:block; text-align:center; padding:11px 4px; border-radius:10px; border:1px solid rgba(26,25,22,.18);
+          background:#FFFDF7; font-size:13.5px; line-height:1.5; cursor:pointer; word-break:keep-all; }
+.lv span em{ display:block; font-style:normal; font-size:20px; }
+.lv input:checked + span{ border-color:var(--navy); background:var(--navy); color:#F2EDE1; }
+textarea{ width:100%; min-height:130px; padding:12px; border:1px solid rgba(26,25,22,.18); border-radius:10px; background:#FFFDF7;
+          font-family:'Gowun Batang',serif; font-size:16px; line-height:1.75; color:var(--ink); resize:vertical; outline:none; }
+textarea:focus{ border-color:var(--navy); }
+.cnt{ text-align:right; font-size:11.5px; color:var(--ash); margin-top:4px; }
+.tm{ font-size:12px; color:var(--ash); margin:16px 0 18px; line-height:1.7; }
+
+/* 동료 흔적 */
+.chips{ display:flex; gap:6px; overflow-x:auto; padding:14px 0 6px; scrollbar-width:none; }
+.chips::-webkit-scrollbar{ display:none; }
+.chip{ flex:0 0 auto; padding:6px 11px; border-radius:20px; border:1px solid rgba(26,25,22,.18); background:#FFFDF7;
+       font-family:'EB Garamond',serif; font-size:13px; cursor:pointer; }
+.chip.on{ background:var(--navy); color:#F2EDE1; border-color:var(--navy); }
+.tr{ background:#FFFDF7; border:1px solid rgba(26,25,22,.10); border-radius:14px; padding:14px 14px 12px; margin:12px 0; }
+.tr.mine{ border-color:rgba(196,155,48,.6); }
+.trh{ display:flex; align-items:center; gap:10px; }
+.seal{ width:34px; height:34px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:#E9E1CF;
+       display:flex; align-items:center; justify-content:center; font-family:'EB Garamond',serif; font-size:15px; color:var(--brown); }
+.trh .nm{ flex:1; min-width:0; font-size:14.5px; }
+.trh .nm em{ font-style:normal; font-size:11px; color:var(--brown); margin-left:6px; }
+.trh .lvb{ font-size:12px; color:var(--soft); white-space:nowrap; }
+.tr .sm{ font-size:15px; line-height:1.85; margin-top:10px; white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word; }
+.tr .op{ font-size:14.5px; line-height:1.85; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(26,25,22,.15);
+         color:#2F2B24; white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word; }
+.cheer{ display:flex; gap:6px; margin-top:10px; }
+.cheer button{ padding:5px 10px; border-radius:16px; border:1px solid rgba(26,25,22,.15); background:transparent; font-size:14px; cursor:pointer; }
+.cheer button.on{ background:rgba(196,155,48,.18); border-color:rgba(196,155,48,.7); }
+.cheer b{ font-weight:400; font-size:12px; margin-left:3px; }
+.cms{ margin-top:8px; }
+.cm{ font-size:13.5px; line-height:1.7; padding:5px 0; border-top:1px solid rgba(26,25,22,.06); word-break:keep-all; overflow-wrap:break-word; }
+.cm.re{ padding-left:16px; }
+.cm .who{ font-weight:700; margin-right:6px; }
+.cm .ca{ font-size:11.5px; color:var(--ash); margin-left:8px; cursor:pointer; }
+.cin{ display:flex; gap:6px; margin-top:8px; }
+.cin input{ flex:1; min-width:0; padding:9px 10px; border:1px solid rgba(26,25,22,.18); border-radius:8px; background:#fff;
+            font-family:'Gowun Batang',serif; font-size:16px; outline:none; }
+.cin button{ padding:0 12px; border:0; border-radius:8px; background:var(--navy); color:#F2EDE1; font-size:13.5px; cursor:pointer; }
+.retag{ font-size:12px; color:var(--brown); margin-top:6px; cursor:pointer; }
+
+/* 책 한 권 */
+.poster{ display:block; width:62%; max-width:300px; margin:22px auto 6px; border-radius:6px; box-shadow:0 10px 26px -14px rgba(0,0,0,.6); }
+.bh{ text-align:center; padding:14px 0 4px; }
+.bh .t{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:22px; line-height:1.4; word-break:keep-all; }
+.bh .a{ font-size:13px; color:var(--ash); margin-top:4px; }
+.lede{ font-size:16px; line-height:1.85; margin:18px 0 6px; word-break:keep-all; font-weight:700; }
+.intro p{ font-size:15px; line-height:1.9; margin:0 0 .9em; word-break:keep-all; }
+.act{ margin:22px 0 6px; padding:16px; border-radius:14px; background:rgba(22,36,61,.05); }
+.act .say{ font-size:13.5px; color:var(--soft); line-height:1.75; margin-top:10px; text-align:center; word-break:keep-all; }
+.act .say:first-child{ margin-top:0; }
+.act .say b{ color:var(--ink); }
+.ed{ padding:12px 0; border-bottom:1px solid var(--line); }
+.ed .t{ font-size:14.5px; line-height:1.5; }
+.ed .p{ font-size:12px; color:var(--ash); margin-top:2px; }
+.ed .w{ font-size:13px; color:var(--soft); margin-top:5px; line-height:1.7; word-break:keep-all; }
+
+/* 서가 */
+.streams{ display:flex; gap:6px; overflow-x:auto; padding:12px 0 8px; position:sticky; top:calc(env(safe-area-inset-top) + 54px);
+          background:var(--paper); z-index:5; scrollbar-width:none; }
+.streams::-webkit-scrollbar{ display:none; }
+.sh{ margin:22px 0 4px; font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:16px; color:var(--brown); scroll-margin-top:110px; }
+
+/* 확인장 · 알림 */
+#sheet{ position:fixed; inset:0; z-index:40; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45); }
+#sheet.on{ display:flex; }
+#sheet .pp{ width:100%; max-width:640px; background:var(--paper); border-radius:18px 18px 0 0; padding:22px 20px calc(env(safe-area-inset-bottom) + 20px); }
+#sheet .ey{ font-family:'EB Garamond',serif; font-size:11px; letter-spacing:.24em; color:var(--brown); text-align:center; }
+#sheet h3{ font-family:'Nanum Myeongjo',serif; font-weight:800; font-size:20px; text-align:center; margin:8px 0 14px; }
+#sheet .rw{ display:flex; justify-content:space-between; gap:12px; font-size:14px; padding:8px 0; border-bottom:1px solid var(--line); }
+#sheet .rw span{ color:var(--ash); flex:0 0 auto; }
+#sheet .rw b{ font-weight:400; text-align:right; word-break:keep-all; }
+#sheet p{ font-size:13.5px; color:var(--soft); line-height:1.8; text-align:center; margin:14px 0 16px; word-break:keep-all; }
+#toast{ position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%) translateY(20px);
+        max-width:88%; padding:11px 16px; border-radius:12px; background:rgba(22,36,61,.95); color:#F2EDE1; font-size:13.5px;
+        line-height:1.6; text-align:center; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50; word-break:keep-all; }
+#toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="paper">
+  <div id="bar">
+    <a class="back" id="toMenu" href="m.html">← 차림표로</a>
+    <button class="back" id="toUp" style="display:none">← 콜레주</button>
+    <span class="here" id="here">COLLÈGE DE COMPOSTELLA</span>
+  </div>
+  <div id="view"><div class="boot">콜레주 문을 여는 중입니다</div></div>
+</div>
+<div id="sheet"><div class="pp" id="sheetIn"></div></div>
+<div id="toast"></div>
+
+<script src="stamp_press.js?v=0820a"></script>
+<script>
+(function(){
+  "use strict";
+  var SUPA_URL = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
+  var SUPA_KEY = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
+  var supa = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "eungyo-auth" } });
+  window.supa = supa;   /* mission.js 가 같은 손을 쓴다 */
+  var ASSET = function(p){ return SUPA_URL + "/storage/v1/object/public/college-assets/" + p; };
+  var DAYV = new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,"");
+  var SPINE = function(id){ return ASSET("spines/spine_" + id + ".webp?v=" + DAYV); };
+  var ROOM  = function(lab){ return ASSET("labs/room_" + pad3(lab) + "_v1_d.webp?v=" + DAYV); };
+  var BOOK_POSTER = { 194:1, 120:2, 39:3, 46:4, 51:5 };   /* 노트북 콜레주와 같은 짝표 */
+  var COOLDOWN_MS = 48*3600*1000, BELL_LIMIT = 5;
+  var LV = { deep:["🔥","깊이 읽었다"], read:["📖","읽었다"], pass:["🌫️","겨우 지나왔다"] };
+  var CHEER = ["👏","🔥","🌿"];
+  var WD = ["일","월","화","수","목","금","토"];
+
+  var view = document.getElementById("view");
+  var toMenu = document.getElementById("toMenu"), toUp = document.getElementById("toUp");
+  var hereEl = document.getElementById("here");
+
+  /* ── 살림 ─────────────────────────────────────────────── */
+  var me = null, myNick = "", isAdmin = false, memState = null, homeCity = "paris";
+  var BOOKS = [], BOOK = {}, COHORTS = [], HALLS = [];
+  var bellCount = {}, myBells = {};
+  var ENR = [], ENR_BY = {}, TRACES = [], posterOf = {};
+  var busy = false;
+
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function pad3(n){ return String(n).padStart(3,"0"); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
+  function today(){ return new Date(Date.now() + 9*3600e3).toISOString().slice(0,10); }
+  function dstr(iso){ if(!iso) return ""; var d = new Date(String(iso).slice(0,10) + "T00:00:00");
+    return (d.getMonth()+1) + "월 " + d.getDate() + "일(" + WD[d.getDay()] + ")"; }
+  function dayGap(a, z){ return Math.round((new Date(z+"T00:00:00") - new Date(a+"T00:00:00")) / 864e5); }
+  function addDays(iso, n){ var d = new Date(iso+"T00:00:00"); d.setDate(d.getDate()+n);
+    return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+  function nextMonday(){ var d = new Date(today()+"T00:00:00"); var k = (8-d.getDay())%7 || 7; return addDays(today(), k); }
+  function fmtLeft(ms){ var t = Math.ceil(ms/60000), h = Math.floor(t/60), m = t%60; return h > 0 ? h+"시간 "+m+"분" : m+"분"; }
+  function toast(msg){ var t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast.tm); toast.tm = setTimeout(function(){ t.classList.remove("on"); }, 2800); }
+  function eul(word){ var c = String(word||"").charCodeAt(String(word||"").length-1);
+    return (c >= 0xAC00 && c <= 0xD7A3) ? ((c-0xAC00)%28 > 0 ? "을" : "를") : "을(를)"; }
+  function isMember(){ return isAdmin || memState === "member" || memState === "founder"; }
+  function planOf(c, b){ var p = (c && c.session_plan) || (b && b.session_plan); return Array.isArray(p) ? p : []; }
+
+  /* 출발 구간 — 노트북 phaseOf 와 같은 셈 */
+  function phaseOf(c){
+    if (c.status === "held") return "held";
+    if (c.status === "closed") return "closed";
+    if (c.status === "running") return "running";
+    var t = today();
+    if (c.announce_at && t < c.announce_at) return isAdmin ? "preview" : "hidden";
+    if (!c.apply_start && !c.confirm_start && !c.start_date) return "teaser";
+    if (c.apply_start && t < c.apply_start) return "teaser";
+    if (c.apply_end && t <= c.apply_end) return "reserving";
+    if (c.confirm_start && t < c.confirm_start) return "reserving";
+    if (c.confirm_end && t <= c.confirm_end) return "enrolling";
+    if (c.start_date && t < c.start_date) return "prep";
+    return "running";
+  }
+  var PH_ORDER = { enrolling:1, reserving:2, prep:3, running:4, held:5, teaser:6, preview:7 };   /* ⚠ 0 으로 시작하면 ||9 에서 지워진다 */
+  function homeHall(){ var h = HALLS.filter(function(x){ return x.city === homeCity; })[0] || HALLS[0]; return h ? h.id : null; }
+  /* 한 책의 대표 출발 — 내 도시 현관이 먼저, 그다음 구간 순 */
+  function bestCohort(bid){
+    var hh = homeHall();
+    var cs = COHORTS.filter(function(c){ return c.book_id === bid && ["hidden","preview"].indexOf(phaseOf(c)) < 0; });
+    cs.sort(function(a,b){
+      return ((a.hall_pin_id===hh)?0:1) - ((b.hall_pin_id===hh)?0:1)
+        || (PH_ORDER[phaseOf(a)]||9) - (PH_ORDER[phaseOf(b)]||9) || a.id - b.id; });
+    return cs[0] || null;
+  }
+
+  /* ── 받기 ─────────────────────────────────────────────── */
+  async function loadAll(){
+    var u = await supa.auth.getUser();
+    me = (u && u.data && u.data.user) || null;
+    var jobs = [
+      supa.from("college_books").select("id,title,author,stream,weeks_raw,weeks_num,era_order,year_raw,lab_no,lede,intro,session_plan").order("era_order"),
+      supa.from("college_cohorts").select("id,book_id,cohort_no,status,start_date,announce_at,apply_start,apply_end,confirm_start,confirm_end,session_plan,hall_pin_id").in("status",["announced","recruiting","running"]),
+      supa.from("college_bells").select("book_id,user_id").eq("status","active"),
+      supa.from("terra_pins").select("id,city").eq("kind","college").eq("active",true).order("sort")
+    ];
+    var r = await Promise.all(jobs);
+    BOOKS = (r[0].data || []).sort(function(a, b){ return (a.era_order||0) - (b.era_order||0); }); BOOK = {}; BOOKS.forEach(function(b){ BOOK[b.id] = b; });
+    COHORTS = (r[1].data || []);
+    bellCount = {}; myBells = {};
+    (r[2].data || []).forEach(function(x){ bellCount[x.book_id] = (bellCount[x.book_id]||0) + 1;
+      if (me && x.user_id === me.id) myBells[x.book_id] = 1; });
+    HALLS = r[3].data || [];
+    posterOf = {};
+    COHORTS.forEach(function(c){ if (!posterOf[c.book_id] || c.id < posterOf[c.book_id]) posterOf[c.book_id] = c.id; });
+    Object.keys(BOOK_POSTER).forEach(function(k){ posterOf[k] = BOOK_POSTER[k]; });
+    if (me) await loadMine();
+  }
+  async function loadMine(){
+    var r = await Promise.all([
+      supa.from("users").select("nickname,is_admin").eq("id", me.id).maybeSingle(),
+      supa.rpc("eg_my_membership").then(function(x){ return x; }, function(){ return {}; }),
+      supa.rpc("eg_my_home_city").then(function(x){ return x; }, function(){ return {}; }),
+      supa.from("college_enrollments").select("id,status,cohort_id,enrolled_at,rested_at,finished_at,college_cohorts(id,book_id,cohort_no,start_date,session_plan,status,hall_pin_id)")
+        .eq("user_id", me.id).in("status",["confirmed","active","resting","finished"])
+    ]);
+    var u = r[0].data || {}; myNick = u.nickname || ""; isAdmin = !!u.is_admin;
+    memState = (r[1] && r[1].data && r[1].data.state) || null;
+    if (r[2] && r[2].data) homeCity = r[2].data;
+    ENR = (r[3].data || []).filter(function(e){ return e.college_cohorts; });
+    ENR_BY = {}; ENR.forEach(function(e){ ENR_BY[e.id] = e; });
+    TRACES = [];
+    if (ENR.length){
+      var t = await supa.from("college_traces").select("id,enrollment_id,session_no,entered_at,completed_at,read_level,summary,opinion")
+        .in("enrollment_id", ENR.map(function(e){ return e.id; })).order("session_no");
+      TRACES = t.data || [];
+    }
+  }
+
+  /* 한 권의 내 길 — 같은 책의 내 수강 줄(쉬었다 다시 떠난 줄 포함)을 한 길로 본다 */
+  function bookOfEnr(e){ return BOOK[e.college_cohorts.book_id] || { id:e.college_cohorts.book_id, title:"" }; }
+  function myRoad(e){
+    var bid = e.college_cohorts.book_id;
+    var ids = ENR.filter(function(x){ return x.college_cohorts.book_id === bid; }).map(function(x){ return x.id; });
+    var tr = TRACES.filter(function(t){ return ids.indexOf(t.enrollment_id) >= 0; });
+    var mine = TRACES.filter(function(t){ return t.enrollment_id === e.id; });
+    var plan = planOf(e.college_cohorts, bookOfEnr(e));
+    var done = {}; tr.forEach(function(t){ if (t.completed_at) done[t.session_no] = t; });
+    var open = mine.filter(function(t){ return !t.completed_at; })[0] || null;
+    var last = mine.reduce(function(m, t){ return Math.max(m, new Date(t.entered_at).getTime()); }, 0);
+    var next = null;
+    for (var i = 0; i < plan.length; i++){ if (!done[plan[i].n]) { next = plan[i].n; break; } }
+    var doneCnt = Object.keys(done).length;
+    return { plan:plan, done:done, doneCnt:doneCnt, open:open, next:next,
+             cool: last ? (last + COOLDOWN_MS - Date.now()) : 0, total:plan.length, traces:tr };
+  }
+  /* 한 책마다 내 대표 줄 하나 — 수강 중 > 출발 대기 > 쉼 > 완독 */
+  function myBookLines(){
+    var RANK = { active:1, confirmed:2, resting:3, finished:4 }, by = {};
+    ENR.forEach(function(e){ var bid = e.college_cohorts.book_id, cur = by[bid];
+      if (!cur || RANK[e.status] < RANK[cur.status]) by[bid] = e; });
+    return by;
+  }
+
+  /* ── 경로 ─────────────────────────────────────────────── */
+  var STACK = [hashNow()];
+  function hashNow(){ return decodeURIComponent((location.hash || "").slice(1)); }
+  function go(h){ STACK.push(h); location.hash = h; }
+  function replaceTo(h){ STACK[STACK.length-1] = h; location.replace("#" + h); }
+  function parentOf(h){
+    var m;
+    if ((m = h.match(/^(?:w|s)-(\d+)-\d+$/))) return "lab-" + m[1];
+    if (/^b-\d+$/.test(h)) return STACK.indexOf("shelf") >= 0 ? "shelf" : "";
+    return "";
+  }
+  toUp.addEventListener("click", function(){
+    if (STACK.length > 1){ history.back(); return; }
+    var p = parentOf(hashNow()); STACK = [p]; location.replace("#" + p); if (!p) route();
+  });
+  window.addEventListener("hashchange", function(){
+    var h = hashNow();
+    if (STACK.length > 1 && STACK[STACK.length-2] === h) STACK.pop();
+    else if (STACK[STACK.length-1] !== h) STACK.push(h);
+    route();
+  });
+  function chrome(isHome, label){
+    toMenu.style.display = isHome ? "" : "none";
+    toUp.style.display = isHome ? "none" : "";
+    toUp.textContent = "← " + (label || "콜레주");
+    hereEl.textContent = "COLLÈGE DE COMPOSTELLA";
+  }
+  function route(){
+    var h = hashNow(), m;
+    window.scrollTo(0, 0);
+    if ((m = h.match(/^lab-(\d+)$/)) && ENR_BY[m[1]]) return showLab(ENR_BY[m[1]]);
+    if ((m = h.match(/^w-(\d+)-(\d+)$/)) && ENR_BY[m[1]]) return showWrite(ENR_BY[m[1]], +m[2]);
+    if ((m = h.match(/^s-(\d+)-(\d+)$/)) && ENR_BY[m[1]]) return showTraces(ENR_BY[m[1]], +m[2]);
+    if ((m = h.match(/^b-(\d+)$/)) && BOOK[m[1]]) return showBook(BOOK[m[1]]);
+    if (h === "shelf") return showShelf();
+    showHome();
+  }
+
+  /* ── 첫 화면 ──────────────────────────────────────────── */
+  function cardState(e, rd){
+    /* 돌아오는 값 — 정렬 순위 · 이번 회차 · 상태 글 · 단추 */
+    if (e.status === "resting")
+      return { rank:4, sn:rd.next, say:"<b>일시 중지</b> · " + (rd.next ? pad2(rd.next)+"회차부터 이어서 걷습니다" : "멈춘 회차부터 이어서 걷습니다"),
+               btn:'<button class="btn line" data-resume="'+e.id+'">다시 출발하기</button>' };
+    if (e.status === "confirmed"){
+      var sd = e.college_cohorts.start_date, gap = sd ? dayGap(today(), sd) : null;
+      return { rank:3, sn:1, say: sd ? "첫 회차는 <b>"+dstr(sd)+"</b>에 열립니다" + (gap > 0 ? " · D-"+gap : "") : "출발을 기다리고 있습니다",
+               btn:"" };
+    }
+    if (!rd.total) return { rank:3, sn:null, say:"진도표를 짓고 있습니다", btn:"" };
+    if (!rd.next) return { rank:5, sn:null, say:"모든 회차를 마치셨습니다 🎓", btn:"" };
+    if (rd.open)
+      return { rank:1, sn:rd.open.session_no, say:"쓰다 만 기록이 있습니다",
+               btn:'<button class="btn" data-go="w-'+e.id+'-'+rd.open.session_no+'">'+pad2(rd.open.session_no)+'회차 이어서 쓰기</button>' };
+    if (rd.cool > 0)
+      return { rank:2, sn:rd.next, say:"⏳ 다음 회차는 <b>"+fmtLeft(rd.cool)+"</b> 뒤에 열립니다 · 책이 스며들 시간입니다", btn:"" };
+    return { rank:1, sn:rd.next, say:"지금 기록할 수 있습니다",
+             btn:'<button class="btn" data-enter="'+e.id+'" data-n="'+rd.next+'">'+pad2(rd.next)+'회차 기록 쓰기</button>' };
+  }
+  function meterHtml(rd, waiting){
+    if (!rd.total) return "";
+    var cur = waiting ? 0 : (rd.open ? rd.open.session_no : rd.next);
+    var dots = rd.plan.map(function(s){ return '<i class="' + (rd.done[s.n] ? "d" : (s.n === cur ? "o" : "")) + '"></i>'; }).join("");
+    return '<div class="meter">' + dots + '</div><div class="mtxt">완독 <b>' + pad2(rd.doneCnt) + ' / ' + rd.total + '</b>회차</div>';
+  }
+  function cardHtml(e, solo){
+    var b = bookOfEnr(e), rd = myRoad(e), st = cardState(e, rd);
+    var sn = st.sn ? rd.plan.filter(function(x){ return x.n === st.sn; })[0] : null;
+    var band = b.lab_no ? ' style="background-image:url(\'' + ROOM(b.lab_no) + '\')"' : "";
+    return { rank: st.rank, html:
+      '<div class="card' + (solo ? " solo" : "") + (e.status === "resting" ? " rest" : "") + '">'
+      + '<div class="band"' + band + '><span class="lab">' + (b.lab_no ? "LAB " + pad3(b.lab_no) : "LAB") + '</span></div>'
+      + '<div class="cb"><div class="cbook">『' + esc(b.title) + '』<small>' + esc(b.author || "") + (b.weeks_raw ? " · " + esc(b.weeks_raw) + " 과정" : "") + '</small></div>'
+      + meterHtml(rd, e.status !== "active")
+      + (sn ? '<div class="now"><div class="k">이번 회차 · ' + pad2(sn.n) + '</div><div class="t">' + esc(sn.t || "") + '</div>'
+              + (sn.r ? '<div class="r">' + esc(sn.r) + '</div>' : "") + '</div>' : "")
+      + '<div class="state">' + st.say + '</div>' + st.btn
+      + '<button class="lnk" data-go="lab-' + e.id + '">진도표 · 동료 흔적 보기 →</button>'
+      + '</div></div>' };
+  }
+  function openBookRows(){
+    var mine = myBookLines();
+    var rows = BOOKS.map(function(b){ var c = bestCohort(b.id); return c ? { b:b, c:c, ph:phaseOf(c) } : null; })
+      .filter(Boolean).filter(function(x){ return !mine[x.b.id] || mine[x.b.id].status === "finished"; });
+    rows.sort(function(x, y){ return (PH_ORDER[x.ph]||9) - (PH_ORDER[y.ph]||9) || (x.b.era_order||0) - (y.b.era_order||0); });
+    return rows.map(function(x){
+      var b = x.b, ph = x.ph, w1 = (x.c.start_date && x.c.start_date > today()) ? x.c.start_date : nextMonday();
+      var s = ph === "enrolling" ? dstr(w1) + "부터 1주 차"
+            : ph === "reserving" ? "수강 신청은 " + (x.c.confirm_start ? dstr(x.c.confirm_start) + "부터" : "곧") + " 받습니다"
+            : (ph === "prep" || ph === "running") ? "매주 월요일 출발"
+            : ph === "held" ? "출발이 미뤄졌습니다" : "곧 문을 엽니다";
+      var bd = ph === "enrolling" ? '<span class="bd go">수강 신청 중</span>' : (ph === "teaser" ? '<span class="bd">예고</span>' : "");
+      return '<div class="row" data-go="b-' + b.id + '">'
+        + '<div class="po" style="background-image:url(\'' + ASSET("posters/" + (posterOf[b.id] || 0) + ".webp") + '\')"></div>'
+        + '<div class="m"><div class="t">『' + esc(b.title) + '』</div><div class="a">' + esc(b.author || "") + (b.weeks_raw ? " · " + esc(b.weeks_raw) : "") + '</div>'
+        + '<div class="s">' + s + '</div></div>' + bd + '</div>';
+    }).join("");
+  }
+  function showHome(){
+    chrome(true);
+    document.title = "콜레주 드 콤포스텔라";
+    var h = '<div class="ttl"><div class="la">COLLÈGE DE COMPOSTELLA</div><div class="ko">콜레주 드 콤포스텔라</div>'
+          + '<div class="sub">매주 월요일 출발 · 손에 든 종이책 한 권으로<br>같은 책을 걷는 벗들과 함께 읽습니다</div></div>';
+    var mine = myBookLines(), lines = Object.keys(mine).map(function(k){ return mine[k]; });
+    var going = lines.filter(function(e){ return e.status !== "finished"; });
+    if (!me){
+      h += '<div class="sec"><h2>내 강의실</h2></div><div class="empty">로그인하시면 내 강의실이 열립니다.<br>'
+         + '<a class="lnk" href="m.html">로그인하러 가기 →</a></div>';
+    } else if (going.length){
+      var cards = going.map(function(e){ return cardHtml(e, going.length === 1); });
+      cards.sort(function(a, b){ return a.rank - b.rank; });
+      h += '<div class="sec"><h2>내 강의실</h2><small>' + going.length + '권</small></div>' + cards.map(function(c){ return c.html; }).join("");
+    }
+    var ob = openBookRows();
+    h += '<div class="sec"><h2>열린 책</h2><small>수강 신청 · 예고</small></div>'
+       + (ob || '<div class="empty">지금 열린 책이 없습니다.</div>');
+    h += '<div style="margin-top:18px"><button class="btn line" data-go="shelf">' + (BOOKS.length || 273) + '권 서가 보기 →</button></div>';
+    var fin = lines.filter(function(e){ return e.status === "finished"; });
+    if (fin.length){
+      h += '<div class="sec"><h2>완독한 책</h2><small>' + fin.length + '권</small></div>'
+         + fin.map(function(e){ var b = bookOfEnr(e);
+             return '<div class="row" data-go="lab-' + e.id + '"><div class="m"><div class="t">『' + esc(b.title) + '』</div>'
+               + '<div class="a">' + esc(b.author || "") + (e.finished_at ? " · " + dstr(e.finished_at) + " 완독" : "") + '</div></div>'
+               + '<span class="bd">흔적 보기</span></div>'; }).join("");
+    }
+    view.innerHTML = h;
+  }
+
+  /* ── 내 강의실 한 권 ──────────────────────────────────── */
+  function showLab(e){
+    chrome(false, "콜레주");
+    var b = bookOfEnr(e), rd = myRoad(e), st = cardState(e, rd);
+    document.title = b.title + " · 콜레주";
+    var cur = rd.open ? rd.open.session_no : rd.next;
+    var hero = '<div class="hero"' + (b.lab_no ? ' style="background-image:url(\'' + ROOM(b.lab_no) + '\')"' : "") + '><div class="in">'
+      + '<div class="lab">' + (b.lab_no ? "LAB " + pad3(b.lab_no) : "LAB") + ' · ' + esc(b.weeks_raw || "") + ' 과정</div>'
+      + '<div class="t">『' + esc(b.title) + '』</div><div class="a">' + esc(b.author || "")
+      + (e.college_cohorts.start_date ? " · " + dstr(e.college_cohorts.start_date) + " 출발" : "") + '</div></div></div>';
+    var h = hero + '<div style="padding-top:14px">' + meterHtml(rd, e.status !== "active") + '</div>'
+      + '<div class="state" style="margin-top:12px">' + st.say + '</div>' + st.btn;
+    var writable = e.status === "active" || e.status === "finished" || e.status === "resting";
+    h += '<div class="sec"><h2>진도표</h2><small>● 완독 · ◐ 쓰는 중 · ○ 앞으로</small></div><div class="plan">'
+      + (rd.plan.length ? rd.plan.map(function(s){
+          var d = rd.done[s.n], o = rd.open && rd.open.session_no === s.n;
+          var tap = d ? 's-' + e.id + '-' + s.n : (o && e.status === "active" ? 'w-' + e.id + '-' + s.n : "");
+          return '<div class="pr' + (tap ? " tap" : "") + (s.n === cur && !d ? " cur" : "") + '"' + (tap ? ' data-go="' + tap + '"' : "") + '>'
+            + '<span class="sg ' + (d ? "d" : (o ? "o" : "")) + '">' + (d ? "●" : (o ? "◐" : "○")) + '</span>'
+            + '<span class="n">' + pad2(s.n) + '</span><div class="m"><div class="t">' + esc(s.t || "") + '</div>'
+            + (s.r ? '<div class="r">' + esc(s.r) + '</div>' : "") + '</div>'
+            + (d ? '<span class="go">흔적 →</span>' : (tap ? '<span class="go">쓰기 →</span>' : "")) + '</div>';
+        }).join("") : '<div class="empty">진도표는 출발 전에 공개됩니다.</div>')
+      + '</div>';
+    if (writable && rd.doneCnt) h += '<p class="note" style="margin-top:14px">완독한 회차를 누르면 그 회차를 먼저 지나간 벗들의 흔적이 열립니다.</p>';
+    h += '<div style="margin-top:18px"><button class="lnk" data-go="b-' + b.id + '">책 소개 · 추천 판본 보기 →</button></div>';
+    view.innerHTML = h;
+  }
+
+  /* 회차 들어가기 — 이 순간부터 48시간이 잰다(노트북 「들어가기」와 같은 일) */
+  async function enter(eid, n){
+    if (busy) return; busy = true;
+    var r = await supa.from("college_traces").insert({ enrollment_id: +eid, session_no: +n })
+      .select("id,enrollment_id,session_no,entered_at,completed_at,read_level,summary,opinion").single();
+    busy = false;
+    if (r.error){
+      toast(String(r.error.message || "").indexOf("COOLDOWN") >= 0 ? "⏳ 아직 48시간이 지나지 않았습니다" : "회차를 열지 못했습니다 — 잠시 뒤 다시");
+      return;
+    }
+    TRACES.push(r.data);
+    go("w-" + eid + "-" + n);
+  }
+
+  /* ── 기록 쓰기 ────────────────────────────────────────── */
+  var W = null;   /* 쓰는 중인 흔적 */
+  function draftKey(t){ return "eg_mcol_draft_" + t.id; }
+  function showWrite(e, n){
+    chrome(false, "내 강의실");
+    var b = bookOfEnr(e), rd = myRoad(e);
+    var t = TRACES.filter(function(x){ return x.enrollment_id === e.id && x.session_no === n; })[0];
+    if (!t){ replaceTo("lab-" + e.id); return; }
+    if (t.completed_at){ replaceTo("s-" + e.id + "-" + n); return; }
+    W = t;
+    var sn = rd.plan.filter(function(x){ return x.n === n; })[0] || {};
+    var loc = null; try { loc = JSON.parse(localStorage.getItem(draftKey(t)) || "null"); } catch(x){}
+    var lv = t.read_level || (loc && loc.lv) || "", sm = t.summary || (loc && loc.sm) || "", op = t.opinion || (loc && loc.op) || "";
+    document.title = pad2(n) + "회차 기록 · " + b.title;
+    var mins = Math.max(1, Math.round((Date.now() - new Date(t.entered_at)) / 60000));
+    view.innerHTML =
+      '<div class="wh"><div class="k">TRACE · 『' + esc(b.title) + '』</div><div class="t">' + pad2(n) + '회차 · ' + esc(sn.t || "") + '</div>'
+      + (sn.r ? '<div class="r">' + esc(sn.r) + '</div>' : "") + '</div>'
+      + '<div class="q">가. 이 회차를 어떻게 지나오셨나요</div><div class="lv">'
+      + ["deep","read","pass"].map(function(k){ return '<label><input type="radio" name="lv" value="' + k + '"' + (lv === k ? " checked" : "") + '>'
+          + '<span><em>' + LV[k][0] + '</em>' + LV[k][1] + '</span></label>'; }).join("") + '</div>'
+      + '<div class="q">나. 주요 내용 정리 <small>(간단히)</small></div><textarea id="sm">' + esc(sm) + '</textarea><div class="cnt" id="c1"></div>'
+      + '<div class="q">다. 나의 의견 · 질문 <small>(간단히)</small></div><textarea id="op">' + esc(op) + '</textarea><div class="cnt" id="c2"></div>'
+      + '<div class="tm">입장 후 ' + (mins >= 60 ? Math.floor(mins/60) + "시간 " + (mins%60) + "분" : mins + "분")
+      + ' — 소요 시간은 저절로 적히며 본인에게만 보입니다.<br>가 · 나 · 다는 같은 회차를 마친 벗들에게 열립니다.</div>'
+      + '<button class="btn gold" id="wDone">완독 도장 ✅</button><button class="btn line" id="wLater">나중에 이어서</button>';
+    var smEl = document.getElementById("sm"), opEl = document.getElementById("op");
+    function cnt(){ document.getElementById("c1").textContent = smEl.value.length + "자";
+      document.getElementById("c2").textContent = opEl.value.length + "자"; keepLocal(); }
+    smEl.addEventListener("input", cnt); opEl.addEventListener("input", cnt);
+    view.querySelectorAll('input[name="lv"]').forEach(function(r){ r.addEventListener("change", keepLocal); });
+    cnt();
+    document.getElementById("wDone").addEventListener("click", function(){ complete(e, n); });
+    document.getElementById("wLater").addEventListener("click", function(){ saveDraft().then(function(){ toast("적어 둔 데까지 보관했습니다"); history.length > 1 && STACK.length > 1 ? history.back() : replaceTo("lab-" + e.id); }); });
+  }
+  function formVals(){
+    var r = view.querySelector('input[name="lv"]:checked');
+    var s = document.getElementById("sm"), o = document.getElementById("op");
+    return { lv: r ? r.value : "", sm: s ? s.value : "", op: o ? o.value : "" };
+  }
+  function keepLocal(){ if (!W) return; try { localStorage.setItem(draftKey(W), JSON.stringify(formVals())); } catch(x){} }
+  async function saveDraft(){
+    if (!W || W.completed_at || !document.getElementById("sm")) return;
+    var v = formVals(), patch = { read_level: v.lv || null, summary: v.sm || null, opinion: v.op || null };
+    var r = await supa.from("college_traces").update(patch).eq("id", W.id);
+    if (!r.error) Object.assign(W, patch);
+  }
+  /* 화면을 떠나면(다른 앱 · 잠금) 초안을 서버에도 한 번 */
+  document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "hidden") saveDraft(); });
+  async function complete(e, n){
+    if (!W || busy) return;
+    var v = formVals();
+    if (!v.lv){ toast("가. 어떻게 지나오셨는지 골라 주세요"); return; }
+    if (!v.sm.trim()){ toast("나. 주요 내용을 간단히 남겨 주세요"); return; }
+    if (!v.op.trim()){ toast("다. 의견이나 질문을 간단히 남겨 주세요"); return; }
+    busy = true;
+    var patch = { read_level: v.lv, summary: v.sm.trim(), opinion: v.op.trim(), completed_at: new Date().toISOString() };
+    var r = await supa.from("college_traces").update(patch).eq("id", W.id);
+    busy = false;
+    if (r.error){ toast("저장하지 못했습니다 — 잠시 뒤 다시"); return; }
+    Object.assign(W, patch);
+    try { localStorage.removeItem(draftKey(W)); } catch(x){}
+    W = null;
+    toast("✅ " + pad2(n) + "회차 완독 — 초록불이 켜졌습니다");
+    offerStamp(e, n);
+    /* 마지막 회차면 서버가 완독(finished)으로 바꾼다 — 다시 읽어 둔다 */
+    loadMine().then(function(){ replaceTo("s-" + e.id + "-" + n); });
+  }
+  /* 크레덴시알 도장 — 노트북과 같은 판(collegium · 책 id · 회차) */
+  async function offerStamp(e, n){
+    try{
+      if (!window.EGStamp) return;
+      var b = bookOfEnr(e);
+      var k = await supa.from("stamp_kinds").select("code").eq("area","collegium").eq("ref_type","college")
+        .eq("ref_id", String(b.id)).eq("variant", pad2(n)).eq("active", true).maybeSingle();
+      if (!k.data) return;
+      var sn = planOf(e.college_cohorts, b).filter(function(x){ return x.n === n; })[0] || {};
+      var t = String(sn.t || "").trim(); if (t.length > 14) t = t.slice(0,13) + "…";
+      setTimeout(function(){
+        EGStamp.offer({ supa: supa, area: "collegium", kind: k.data.code, subject: e.cohort_id + ":" + n,
+                        inscription: pad2(n) + "회차" + (t ? "\n" + t : "") });
+      }, 500);
+    }catch(x){}
+  }
+
+  /* ── 동료 흔적 ────────────────────────────────────────── */
+  var TP = { e:null, n:0, rows:[], cm:{}, ch:{}, nick:{}, reply:null };
+  async function showTraces(e, n){
+    chrome(false, "내 강의실");
+    var b = bookOfEnr(e), rd = myRoad(e);
+    if (!rd.done[n]){ replaceTo("lab-" + e.id); return; }
+    document.title = pad2(n) + "회차 흔적 · " + b.title;
+    var sn = rd.plan.filter(function(x){ return x.n === n; })[0] || {};
+    var chips = rd.plan.filter(function(s){ return rd.done[s.n]; }).map(function(s){
+      return '<button class="chip' + (s.n === n ? " on" : "") + '" data-swap="s-' + e.id + '-' + s.n + '">' + pad2(s.n) + '</button>'; }).join("");
+    view.innerHTML = '<div class="wh"><div class="k">TRACES · 『' + esc(b.title) + '』</div><div class="t">' + pad2(n) + '회차 · ' + esc(sn.t || "") + '</div></div>'
+      + '<div class="chips">' + chips + '</div><div id="tps"><div class="boot" style="padding:40px 0">흔적을 펼치는 중…</div></div>';
+    var on = view.querySelector(".chip.on"); if (on) on.scrollIntoView({ inline:"center", block:"nearest" });
+    TP = { e:e, n:n, rows:[], cm:{}, ch:{}, nick:{}, reply:null };
+    var r = await supa.rpc("eg_session_traces", { p_cohort: e.cohort_id, p_session: n });
+    if (hashNow() !== "s-" + e.id + "-" + n) return;
+    TP.rows = r.data || [];
+    var ids = TP.rows.map(function(x){ return x.trace_id; });
+    if (ids.length){
+      var q = await Promise.all([
+        supa.from("college_session_comments").select("*").in("trace_id", ids).order("created_at"),
+        supa.from("college_trace_cheers").select("*").in("trace_id", ids)
+      ]);
+      (q[0].data || []).forEach(function(x){ (TP.cm[x.trace_id] = TP.cm[x.trace_id] || []).push(x); });
+      (q[1].data || []).forEach(function(x){ (TP.ch[x.trace_id] = TP.ch[x.trace_id] || []).push(x); });
+      var uids = []; (q[0].data || []).forEach(function(x){ if (uids.indexOf(x.user_id) < 0) uids.push(x.user_id); });
+      if (uids.length){ var us = await supa.from("users").select("id,nickname").in("id", uids);
+        (us.data || []).forEach(function(u){ TP.nick[u.id] = u.nickname; }); }
+    }
+    if (me) TP.nick[me.id] = TP.nick[me.id] || myNick || "나";
+    /* 내 흔적이 맨 위 — 그 아래로 먼저 지나간 순 */
+    TP.rows.sort(function(a, b){ return ((me && a.user_id === me.id) ? 0 : 1) - ((me && b.user_id === me.id) ? 0 : 1); });
+    paintTraces();
+  }
+  function trHtml(r){
+    var mine = me && r.user_id === me.id;
+    var seal = r.avatar_url ? '<img class="seal" src="' + esc(r.avatar_url) + '" alt="">'
+             : '<div class="seal">' + esc(String(r.nickname || "?").slice(0,1).toUpperCase()) + '</div>';
+    var ch = TP.ch[r.trace_id] || [];
+    var cheers = CHEER.map(function(em){
+      var k = ch.filter(function(x){ return x.emoji === em; }).length;
+      var on = me && ch.some(function(x){ return x.emoji === em && x.user_id === me.id; });
+      return '<button class="' + (on ? "on" : "") + '" data-cheer="' + r.trace_id + '" data-em="' + em + '">' + em + (k ? "<b>" + k + "</b>" : "") + '</button>'; }).join("");
+    var cms = TP.cm[r.trace_id] || [];
+    var cmHtml = cms.filter(function(x){ return !x.parent_id; }).map(function(x){
+      return cmOne(r, x, false) + cms.filter(function(y){ return y.parent_id === x.id; }).map(function(y){ return cmOne(r, y, true); }).join(""); }).join("");
+    var rp = TP.reply && TP.reply.tid === r.trace_id ? TP.reply : null;
+    return '<div class="tr' + (mine ? " mine" : "") + '" id="tr-' + r.trace_id + '">'
+      + '<div class="trh">' + seal + '<span class="nm">' + esc(r.nickname || "") + (mine ? "<em>나의 흔적</em>" : "") + '</span>'
+      + '<span class="lvb">' + (LV[r.read_level] ? LV[r.read_level][0] + " " + LV[r.read_level][1] : "") + '</span></div>'
+      + '<div class="sm">' + esc(r.summary || "") + '</div>' + (r.opinion ? '<div class="op">' + esc(r.opinion) + '</div>' : "")
+      + '<div class="cheer">' + cheers + '</div>'
+      + '<div class="cms">' + cmHtml + '</div>'
+      + (rp ? '<div class="retag" data-unreply="1">↳ ' + esc(rp.name) + '님에게 답글 · 취소</div>' : "")
+      + '<div class="cin"><input id="ci-' + r.trace_id + '" placeholder="따뜻한 한마디를 남겨 보세요" enterkeyhint="send">'
+      + '<button data-send="' + r.trace_id + '">보내기</button></div></div>';
+  }
+  function cmOne(r, x, re){
+    var mine = me && x.user_id === me.id, nm = TP.nick[x.user_id] || "…";
+    return '<div class="cm' + (re ? " re" : "") + '"><span class="who">' + esc(nm) + '</span>' + esc(x.msg)
+      + (re ? "" : '<span class="ca" data-reply="' + r.trace_id + '" data-cid="' + x.id + '" data-nm="' + esc(nm) + '">답글</span>')
+      + (mine ? '<span class="ca" data-del="' + r.trace_id + '" data-cid="' + x.id + '">지우기</span>' : "") + '</div>';
+  }
+  function paintTraces(){
+    var box = document.getElementById("tps"); if (!box) return;
+    box.innerHTML = TP.rows.length ? TP.rows.map(trHtml).join("")
+      : '<div class="empty" style="margin-top:14px">이 회차를 먼저 지나간 벗이 아직 없습니다.</div>';
+  }
+  function repaintOne(tid){
+    var el = document.getElementById("tr-" + tid), r = TP.rows.filter(function(x){ return x.trace_id === tid; })[0];
+    if (!el || !r) return;
+    var keep = (document.getElementById("ci-" + tid) || {}).value || "";
+    var d = document.createElement("div"); d.innerHTML = trHtml(r); el.replaceWith(d.firstElementChild);
+    var ci = document.getElementById("ci-" + tid); if (ci && keep) ci.value = keep;
+  }
+  async function toggleCheer(tid, em){
+    if (!me || busy) return; busy = true;
+    var arr = TP.ch[tid] = TP.ch[tid] || [];
+    var i = arr.findIndex(function(x){ return x.emoji === em && x.user_id === me.id; });
+    if (i >= 0){ var d = await supa.from("college_trace_cheers").delete().eq("trace_id", tid).eq("user_id", me.id).eq("emoji", em);
+      if (!d.error) arr.splice(i, 1); }
+    else { var a = await supa.from("college_trace_cheers").insert({ trace_id: tid, user_id: me.id, emoji: em });
+      if (!a.error) arr.push({ trace_id: tid, user_id: me.id, emoji: em }); }
+    busy = false; repaintOne(tid);
+  }
+  async function sendComment(tid){
+    if (!me || busy) return;
+    var ci = document.getElementById("ci-" + tid), msg = (ci && ci.value || "").trim(); if (!msg) return;
+    busy = true;
+    var row = { cohort_id: TP.e.cohort_id, session_no: TP.n, user_id: me.id, trace_id: tid,
+                parent_id: (TP.reply && TP.reply.tid === tid) ? TP.reply.cid : null, msg: msg };
+    var r = await supa.from("college_session_comments").insert(row).select("*").single();
+    busy = false;
+    if (r.error){ toast("한마디를 남기지 못했습니다"); return; }
+    (TP.cm[tid] = TP.cm[tid] || []).push(r.data);
+    TP.reply = null; ci.value = ""; repaintOne(tid);
+  }
+  async function delComment(tid, cid){
+    if (busy) return; busy = true;
+    var r = await supa.from("college_session_comments").delete().eq("id", cid);
+    busy = false;
+    if (r.error){ toast("지우지 못했습니다"); return; }
+    TP.cm[tid] = (TP.cm[tid] || []).filter(function(x){ return x.id !== cid && x.parent_id !== cid; });
+    repaintOne(tid);
+  }
+
+  /* ── 책 한 권 ─────────────────────────────────────────── */
+  var EDS = {};
+  async function showBook(b){
+    chrome(false, STACK.indexOf("shelf") >= 0 ? "서가" : "콜레주");
+    document.title = b.title + " · 콜레주";
+    var pid = posterOf[b.id];
+    var h = (pid ? '<img class="poster" src="' + ASSET("posters/" + pid + ".webp") + '" alt="" onerror="this.remove()">' : "")
+      + '<div class="bh"><div class="t">『' + esc(b.title) + '』</div><div class="a">' + esc(b.author || "")
+      + (b.year_raw ? " · " + esc(b.year_raw) : "") + (b.weeks_raw ? " · " + esc(b.weeks_raw) + " 과정" : "") + '</div></div>'
+      + '<div class="act" id="bact">' + bookAct(b) + '</div>'
+      + (b.lede ? '<div class="lede">' + esc(b.lede) + '</div>' : "")
+      + (b.intro ? '<div class="intro">' + String(b.intro).split(/\n\s*\n/).map(function(p){ return "<p>" + esc(p.trim()) + "</p>"; }).join("") + '</div>' : "")
+      + '<div id="eds"></div>';
+    view.innerHTML = h;
+    if (!EDS[b.id]){
+      var r = await supa.from("college_editions").select("ord,title,translators,publisher,pub_date,why,availability").eq("book_id", b.id).order("ord");
+      EDS[b.id] = r.data || [];
+    }
+    var box = document.getElementById("eds");
+    if (box && EDS[b.id].length)
+      box.innerHTML = '<div class="sec"><h2>추천 판본</h2><small>어느 번역본이든 함께 걸을 수 있습니다</small></div>'
+        + EDS[b.id].map(function(d){ return '<div class="ed"><div class="t">' + esc(d.title || b.title) + '</div>'
+          + '<div class="p">' + [d.translators, d.publisher, d.pub_date].filter(Boolean).map(esc).join(" · ") + '</div>'
+          + (d.why ? '<div class="w">' + esc(d.why) + '</div>' : "") + '</div>'; }).join("");
+  }
+  function bookAct(b){
+    var mine = myBookLines()[b.id], st = mine && mine.status;
+    if (st === "active" || st === "confirmed")
+      return '<button class="btn" data-go="lab-' + mine.id + '">내 강의실로</button><div class="say"><b>수강 중</b>입니다</div>';
+    if (st === "resting")
+      return '<button class="btn line" data-resume="' + mine.id + '">다시 출발하기</button><div class="say"><b>일시 중지</b> · 멈춘 회차부터 이어서 걷습니다</div>';
+    var fin = st === "finished" ? '<div class="say"><b>완독</b>' + (mine.finished_at ? " · " + dstr(mine.finished_at) : "") + '</div>' : "";
+    var c = bestCohort(b.id);
+    if (!c){
+      var n = bellCount[b.id] || 0, on = !!myBells[b.id];
+      return fin + (on ? '<button class="btn line" data-bell="' + b.id + '">개설 요청 취소</button>'
+                       : '<button class="btn line" data-bell="' + b.id + '">개설 요청하기</button>')
+        + '<div class="say">' + (n ? "지금 <b>" + n + "명</b>이 개설을 요청했습니다." : "아직 개설을 요청한 사람이 없습니다.")
+        + '<br>요청이 많은 책부터 진도표를 짓습니다. 한 사람이 다섯 권까지 요청할 수 있습니다.</div>';
+    }
+    if (fin) return fin;
+    var ph = phaseOf(c), w1 = (c.start_date && c.start_date > today()) ? c.start_date : nextMonday();
+    if (ph === "teaser") return '<div class="say">수강 신청 날짜는 곧 알려 드립니다.</div>';
+    if (ph === "reserving") return '<div class="say">수강 신청은 <b>' + (c.confirm_start ? dstr(c.confirm_start) : "곧") + '</b>부터 받습니다.<br>'
+      + dstr(w1) + '부터 1주 차가 시작됩니다 · 정회원</div>';
+    if (ph === "enrolling"){
+      if (!me) return '<a class="btn" href="m.html">로그인하고 수강 신청하기</a><div class="say">콜레주는 EG 회원의 공간입니다.</div>';
+      if (!isMember()) return '<button class="btn" data-member="1">정회원 안내 보기</button><div class="say">수강 신청은 정회원부터입니다.<br>'
+        + '<b>' + dstr(w1) + '</b>부터 1주 차가 시작됩니다.</div>';
+      return '<button class="btn" data-seat="' + c.id + '">수강 신청하기</button><div class="say"><b>' + dstr(w1) + '</b>부터 1주 차가 시작됩니다'
+        + (c.confirm_end ? '<br>' + dstr(c.confirm_end) + '까지 수강 신청을 받습니다' : "") + '</div>';
+    }
+    if (ph === "held") return '<div class="say">이 출발은 미뤄졌습니다. 다음 월요일 출발을 기다려 주십시오.</div>';
+    return '<div class="say">매주 월요일에 출발합니다.<br>다음 출발의 수강 신청을 곧 받습니다.</div>';
+  }
+  async function seat(cid){
+    if (!me){ toast("로그인 후 수강 신청할 수 있습니다"); return; }
+    if (!isMember()){ goMembership(); return; }
+    if (busy) return; busy = true;
+    var r = await supa.from("college_enrollments").insert({ cohort_id: +cid, user_id: me.id, status: "confirmed" });
+    busy = false;
+    if (r.error){
+      var m = String(r.error.message || "");
+      toast(r.error.code === "23505" ? "이미 수강 신청하셨습니다"
+        : m.indexOf("LIMIT") >= 0 ? "지금 수강할 수 있는 책 수를 넘었습니다 — 한 권을 마치거나 쉬면 신청할 수 있습니다"
+        : m.indexOf("SEAT_MEMBERS_ONLY") >= 0 ? "수강 신청은 정회원부터입니다" : "잠시 뒤 다시 시도해 주세요");
+      return;
+    }
+    await loadMine();
+    seatSheet(+cid);
+    if (window.egMission) setTimeout(function(){ try { egMission.check(); } catch(x){} }, 1200);
+    route();
+  }
+  function seatSheet(cid){
+    var c = COHORTS.filter(function(x){ return x.id === cid; })[0]; if (!c) return;
+    var b = BOOK[c.book_id] || {}, plan = planOf(c, b), r1 = plan[0] && plan[0].r;
+    var due = c.start_date ? addDays(c.start_date, 6) : "";
+    document.getElementById("sheetIn").innerHTML =
+      '<div class="ey">COLLÈGE DE COMPOSTELLA</div><h3>수강 신청되었습니다</h3>'
+      + '<div class="rw"><span>책</span><b>『' + esc(b.title || "") + '』</b></div>'
+      + (c.start_date ? '<div class="rw"><span>출발</span><b>' + dstr(c.start_date) + '</b></div>' : "")
+      + (r1 ? '<div class="rw"><span>1주 차</span><b>' + esc(r1) + '</b></div>' : "")
+      + (due ? '<div class="rw"><span>1주 차를 지나는 날</span><b>' + dstr(due) + '</b></div>' : "")
+      + '<p>준비하실 것은 손에 드는 종이책 한 권입니다.<br>같은 내용의 확인 편지를 타벨라이로 보내 드렸습니다.</p>'
+      + '<button class="btn" id="sheetOk">확인</button>';
+    var s = document.getElementById("sheet"); s.classList.add("on");
+    document.getElementById("sheetOk").onclick = function(){ s.classList.remove("on"); };
+  }
+  async function toggleBell(bid){
+    if (!me){ toast("로그인 후 개설을 요청할 수 있습니다"); return; }
+    if (busy) return; busy = true;
+    try{
+      if (myBells[bid]){
+        var u = await supa.from("college_bells").update({ status:"withdrawn", released_at: new Date().toISOString() })
+          .eq("user_id", me.id).eq("book_id", bid).eq("status", "active");
+        if (u.error) throw u.error;
+        delete myBells[bid]; bellCount[bid] = Math.max(0, (bellCount[bid]||1) - 1);
+        toast("개설 요청을 취소했습니다");
+      } else {
+        if (Object.keys(myBells).length >= BELL_LIMIT){ toast("개설 요청은 다섯 권까지입니다 — 한 권을 취소하면 다른 책에 요청할 수 있습니다"); busy = false; return; }
+        var i = await supa.from("college_bells").insert({ user_id: me.id, book_id: bid });
+        if (i.error) throw i.error;
+        myBells[bid] = 1; bellCount[bid] = (bellCount[bid]||0) + 1;
+        toast("개설을 요청했습니다 — 요청이 많은 책부터 진도표를 짓습니다");
+        if (window.egMission) setTimeout(function(){ try { egMission.check(); } catch(x){} }, 1600);
+      }
+    }catch(e){ toast(String(e && e.message || "").indexOf("BELL_LIMIT") >= 0 ? "개설 요청은 다섯 권까지입니다" : "잠시 뒤 다시 시도해 주세요"); }
+    busy = false;
+    var box = document.getElementById("bact"); if (box && BOOK[bid]) box.innerHTML = bookAct(BOOK[bid]);
+  }
+  async function resume(eid){
+    if (busy) return; busy = true;
+    var r = await supa.rpc("eg_college_resume", { p_enroll: +eid });
+    busy = false;
+    if (r.error){
+      var m = String(r.error.message || "");
+      toast(m.indexOf("LIMIT") >= 0 ? "지금 수강 중인 책이 많습니다 — 한 권을 쉬면 다시 출발할 수 있습니다"
+        : m.indexOf("SEAT_MEMBERS_ONLY") >= 0 ? "수강은 정회원부터입니다" : "잠시 뒤 다시 시도해 주세요");
+      return;
+    }
+    await loadMine(); toast("다시 출발했습니다 — 멈춘 회차부터 이어서 읽습니다"); route();
+  }
+  function goMembership(){
+    location.href = today() < "2026-12-25" ? "board.html?plan=member" : "persona.html";
+  }
+
+  /* ── 273권 서가 ───────────────────────────────────────── */
+  function showShelf(){
+    chrome(false, "콜레주");
+    document.title = "273권 서가 · 콜레주";
+    var streams = [], by = {};
+    BOOKS.forEach(function(b){ var s = b.stream || "기타"; if (!by[s]){ by[s] = []; streams.push(s); } by[s].push(b); });
+    streams.sort();
+    var mine = myBookLines();
+    var h = '<div class="ttl"><div class="la">LA BIBLIOTHÈQUE</div><div class="ko">' + BOOKS.length + '권 서가</div>'
+      + '<div class="sub">일곱 갈래 · 갈래 안은 시대순<br>' + (me ? "내 개설 요청 <b>" + Object.keys(myBells).length + " / " + BELL_LIMIT + "</b>권" : "") + '</div></div>'
+      + '<div class="streams">' + streams.map(function(s, i){ return '<button class="chip" data-jump="st' + i + '">' + esc(s.replace(/^[IVX]+\.\s*/, "")) + '</button>'; }).join("") + '</div>';
+    streams.forEach(function(s, i){
+      h += '<div class="sh" id="st' + i + '">' + esc(s) + ' <small style="font-family:Gowun Batang;font-weight:400;font-size:12px;color:#8B8478">' + by[s].length + '권</small></div>';
+      h += by[s].map(function(b){
+        var c = bestCohort(b.id), ph = c ? phaseOf(c) : null, m = mine[b.id];
+        var bd = m && (m.status === "active" || m.status === "confirmed") ? '<span class="bd go">수강 중</span>'
+               : m && m.status === "resting" ? '<span class="bd">쉬는 중</span>'
+               : m ? '<span class="bd">완독</span>'
+               : ph === "enrolling" ? '<span class="bd go">수강 신청 중</span>'
+               : c ? '<span class="bd">열림 · 예고</span>'
+               : (bellCount[b.id] || myBells[b.id]) ? '<span class="bd bell">' + (myBells[b.id] ? "🔔 " : "") + "요청 " + (bellCount[b.id]||0) + '</span>' : "";
+        return '<div class="row" data-go="b-' + b.id + '"><img class="sp" src="' + SPINE(b.id) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+          + '<div class="m"><div class="t">『' + esc(b.title) + '』</div><div class="a">' + esc(b.author || "")
+          + (b.year_raw ? " · " + esc(b.year_raw) : "") + (b.weeks_raw ? " · " + esc(b.weeks_raw) : "") + '</div></div>' + bd + '</div>';
+      }).join("");
+    });
+    view.innerHTML = h;
+  }
+
+  /* ── 손 ───────────────────────────────────────────────── */
+  view.addEventListener("click", function(ev){
+    var t = ev.target.closest("[data-go],[data-enter],[data-resume],[data-seat],[data-bell],[data-member],[data-swap],[data-jump],[data-cheer],[data-send],[data-reply],[data-del],[data-unreply]");
+    if (!t) return;
+    var d = t.dataset;
+    if (d.go != null) return go(d.go);
+    if (d.enter) return enter(d.enter, d.n);
+    if (d.resume) return resume(d.resume);
+    if (d.seat) return seat(d.seat);
+    if (d.bell) return toggleBell(+d.bell);
+    if (d.member) return goMembership();
+    if (d.swap) return replaceTo(d.swap);
+    if (d.jump){ var el = document.getElementById(d.jump); if (el) el.scrollIntoView({ behavior:"smooth", block:"start" }); return; }
+    if (d.cheer) return toggleCheer(+d.cheer, d.em);
+    if (d.send) return sendComment(+d.send);
+    if (d.reply){ TP.reply = { tid:+d.reply, cid:+d.cid, name:d.nm }; repaintOne(+d.reply);
+      var ci = document.getElementById("ci-" + d.reply); if (ci) ci.focus(); return; }
+    if (d.del) return delComment(+d.del, +d.cid);
+    if (d.unreply){ var tid = TP.reply && TP.reply.tid; TP.reply = null; if (tid) repaintOne(tid); return; }
+  });
+  view.addEventListener("keydown", function(ev){
+    var t = ev.target;
+    if (ev.key === "Enter" && t.id && t.id.indexOf("ci-") === 0 && !ev.isComposing){ ev.preventDefault(); sendComment(+t.id.slice(3)); }
+  });
+  document.getElementById("sheet").addEventListener("click", function(ev){ if (ev.target === this) this.classList.remove("on"); });
+  /* 뒤로 와서 다시 보일 때(폰 bfcache) — 48시간 남은 시간 · 남의 새 흔적을 새로 */
+  window.addEventListener("pageshow", function(ev){ if (ev.persisted && me) loadMine().then(route); });
+
+  loadAll().then(route).catch(function(err){
+    console.warn("[EG콜레주] 받지 못했습니다:", err && err.message);
+    view.innerHTML = '<div class="boot">콜레주를 열지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</div>';
+  });
+})();
+</script>
+<script src="mission.js?v=1209a"></script>
+<script>if (window.egMission) egMission.init({});</script>
+</body>
+</html>
