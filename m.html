@@ -98,6 +98,13 @@ body.dim{--ink:#2a2116;--soft:rgba(42,33,22,.68);--dim:rgba(42,33,22,.44);--gold
 /* ── 머리 ── */
 .mest{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:14px;letter-spacing:.34em;color:var(--gold);text-indent:.34em}
 .mdate{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;color:var(--soft);margin-top:11px}
+/* ⭐ 1209 소로 — 날짜 아래 오늘의 에피그라프(비행 화면 「오늘의 한 줄」과 같은 문장).
+   비어 있다가 문장이 오면 천천히 떠오른다. 못 받으면 자리 없이 접힌다 */
+.mepi{margin:20px auto 2px;max-width:290px;opacity:0;transform:translateY(4px);transition:opacity 1.4s ease,transform 1.4s ease}
+.mepi:empty{display:none}
+.mepi.in{opacity:1;transform:none}
+.mepi .el{display:block;font-weight:300;font-size:14.5px;line-height:1.85;color:var(--ink);letter-spacing:.01em;word-break:keep-all}
+.mepi .es{display:block;margin-top:9px;font-size:11px;letter-spacing:.06em;color:var(--gold)}
 
 /* ── 아뮈즈부슈 ── */
 .amuse{
@@ -411,7 +418,7 @@ async function goTodayLibrary(){
 /* ══ 차림표 그리기 ══ */
 function render(){
   var h = "";
-  h += '<div class="mest">EG UNIVERSE</div><div class="mdate">'+dstamp()+'</div>';
+  h += '<div class="mest">EG UNIVERSE</div><div class="mdate">'+dstamp()+'</div><div class="mepi" id="mEpi"></div>';
 
   /* 아뮈즈부슈 — 대진과 시계만. 소리치지 않는다.
      ⭐ 1209 소로 — 맨 위에서 걷어 EG스타디움 줄 바로 아래로. 경기 없는 날엔 아래에 다음 경기 한 줄(aNext). */
@@ -457,6 +464,41 @@ function render(){
 
   document.getElementById("paper").innerHTML = h;
   wire();
+  loadEpi();
+}
+
+/* ══ 오늘의 에피그라프 (1209 소로) ══════════════════════════════════════
+   비행 화면(terra 「오늘의 한 줄」)과 같은 문장 — daily_lines 에서 같은 셈으로 고른다.
+   ⚠ 공식이 사는 곳이 셋이 되었다(terra.html · admin_daily_lines.html · 이 파일). 고칠 때 함께 —
+     날짜(show_on)가 박힌 줄 가운데 「오늘이거나 그 앞」에서 가장 최근 한 줄.
+     그런 줄이 아직 없으면 날짜 없는 옛 줄만으로 KST 날수 mod n 순환(안전망).
+   ⚠ 접는 자리는 사람이 고른다 — body 의 첫 \n 에서 한 번만 접고, 나머지 \n 은 띄어쓰기로.
+   ⚠ textContent 만 쓴다 — 남의 글이 코드가 되지 않게. */
+var EPI = null;
+async function loadEpi(){
+  if (!EPI){
+    try{
+      var r = await supa.from("daily_lines").select("body,source,show_on").eq("active", true).order("sort");
+      var rows = (r && r.data) || [];
+      var D = Math.floor((Date.now() + 9*3600*1000) / 86400000);
+      var today = new Date(D * 86400000).toISOString().slice(0,10);
+      var it = null, best = "";
+      rows.forEach(function(x){ if (x.show_on && x.show_on <= today && x.show_on > best){ best = x.show_on; it = x; } });
+      if (!it){
+        var plain = rows.filter(function(x){ return !x.show_on; });
+        if (plain.length) it = plain[((D % plain.length) + plain.length) % plain.length];
+      }
+      if (!it || !it.body) return;
+      EPI = it;
+    }catch(e){ return; }
+  }
+  var el = document.getElementById("mEpi"); if (!el) return;
+  var body = String(EPI.body).trim(), cut = body.indexOf("\n");
+  var lines = cut > 0 ? [body.slice(0, cut).trim(), body.slice(cut + 1).replace(/\s*\n\s*/g, " ").trim()] : [body];
+  el.innerHTML = "";
+  lines.forEach(function(t){ var sp = document.createElement("span"); sp.className = "el"; sp.textContent = t; el.appendChild(sp); });
+  if (EPI.source){ var so = document.createElement("span"); so.className = "es"; so.textContent = "— " + EPI.source; el.appendChild(so); }
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("in"); }); });
 }
 
 function listHtml(rows){
