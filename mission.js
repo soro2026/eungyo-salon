@@ -29,6 +29,8 @@
     background:rgba(13,22,40,.92); color:#f4efe6; border:1px solid rgba(242,201,76,.6); border-radius:999px; cursor:pointer;
     box-shadow:0 8px 22px rgba(0,0,0,.35); font-size:14px; line-height:1.3; }
   .egm-chip.on{ display:flex; }
+  /* 1209 소로 — 휴대폰에서는 진행 중 표를 숨긴다 (스타디움 전광판 등을 가림) */
+  @media (max-width:600px), (max-height:500px) and (pointer:coarse){ .egm-chip.on{ display:none !important; } }
   .egm-chip i{ width:9px; height:9px; border-radius:50%; background:#f2c94c; box-shadow:0 0 0 4px rgba(242,201,76,.25); flex:none; }
   .egm-chip b{ font-family:'Noto Serif KR', serif; font-weight:600; }
   .egm-chip small{ color:rgba(244,239,230,.72); font-size:12px; }
