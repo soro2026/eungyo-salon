@@ -26,6 +26,11 @@ setTimeout(function(){
   document.documentElement.classList.add('cover-known');
 }, 2400);
 </script>
+<script>
+/* 1210 — 휴대폰은 한 쪽씩 */
+try{ if (/[?&]m=1/.test(location.search) || matchMedia('(max-width:700px) and (orientation:portrait)').matches)
+  document.documentElement.classList.add('m-one'); }catch(e){}
+</script>
 <title>EG Credencial</title>
 <style>
 :root{
@@ -200,6 +205,16 @@ html.cover-known .cover, html.cover-known .page.backcover{ visibility:visible }
   .page{width:min(340px,92vw);height:min(492px,132vw)}
   .stage{padding:52px 10px 12px}
 }
+
+/* ══ 1210 소로 — 휴대폰(미니 EG): 펼침면 두 쪽을 위아래로 쌓던 것을 걷고 **한 쪽씩** 넘긴다.
+   실물 수첩을 한 손에 들고 한 장씩 넘기는 결 · 좌우로 밀거나 종이 왼쪽/오른쪽을 누르면 넘어간다.
+   ⚠ 표지는 html.m-one 하나다(폰 세로 · ?m=1). 데스크톱 펼침면은 그대로. */
+html.m-one .book{flex-direction:row}
+html.m-one .book .page.right, html.m-one .book .gutter{display:none}
+html.m-one .book .page.left{border-radius:4px 7px 7px 4px;width:min(340px,92vw,calc((100dvh - 190px) / 1.447));aspect-ratio:340/492;height:auto;}
+html.m-one .stage{padding:calc(64px + env(safe-area-inset-top)) 10px 14px}
+html.m-one .nav{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.exit{top:calc(14px + env(safe-area-inset-top))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -299,6 +314,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let pages = [], spread = 0, me = null;
+/* 1210 — 폰은 한 쪽씩: spread 가 「펼침 번호」가 아니라 「쪽 번호」가 된다 */
+const ONE = document.documentElement.classList.contains('m-one');
 console.log('[EG] credencial 0816a — 나가는 문이 credClose 전갈로 · 각인 줄바꿈 못 박기');
 
 /* 넘김 소리 — SALLE 05와 같은 파일을 돌려 쓴다. 새로 만들지 않는다 */
@@ -307,12 +324,12 @@ turnSfx.volume = .42; turnSfx.preload = 'auto';
 function sfx(){ try{ turnSfx.currentTime = 0; turnSfx.play(); }catch(e){} }
 
 /* 책갈피 — 덮은 자리에서 다시 열린다 */
-const MARK = 'eg_credencial_spread';
+const MARK = ONE ? 'eg_credencial_page' : 'eg_credencial_spread';   /* 책갈피도 단위가 다르니 따로 */
 function remember(){ try{ localStorage.setItem(MARK, spread); }catch(e){} }
 function recall(){
   let v = 0;
   try{ v = parseInt(localStorage.getItem(MARK) || '0', 10) || 0; }catch(e){}
-  return Math.max(0, Math.min(v, Math.ceil(pages.length/2) - 1));
+  return Math.max(0, Math.min(v, (ONE ? pages.length : Math.ceil(pages.length/2)) - 1));
 }
 
 /* ── 기요셰 — 쌍핵 지문. 18호 정본값(진하기 .3 · 간격 3 · 3색) ── */
@@ -562,7 +579,18 @@ function monthLabel(pi){
   return (a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth())
     ? s : `${s} – ${b.getMonth()+1}월`;
 }
+function renderOne(){
+  const pi = spread;
+  drawPage($('#fL'), pi);
+  $('#hl').textContent = monthLabel(pi);
+  $('#nL').textContent = `— ${pi+1} —`;
+  $('#pg').textContent = `${pi+1} / ${pages.length}`;
+  $('#prev').disabled = pi === 0;
+  $('#next').disabled = pi >= pages.length-1;
+  document.querySelectorAll('.guil')[0].innerHTML = guilloche();
+}
 function render(){
+  if (ONE) return renderOne();
   /* 짝 없는 면(뒷표지)은 책을 한 장으로 세운다 */
   $('.book').classList.toggle('single', !pages[spread*2+1]);
   drawPage($('#fL'), spread*2);
@@ -621,7 +649,7 @@ let latestAt = null;
    ⚠ 뒤에 빈 면과 뒷표지를 붙인 뒤로 그냥 끝으로 보내면 빈 종이가 열렸다. */
 function lastInked(){
   for(let i = pages.length - 1; i >= 0; i--)
-    if(pages[i].kind === 'stamps' && pages[i].items.length) return Math.floor(i/2);
+    if(pages[i].kind === 'stamps' && pages[i].items.length) return ONE ? i : Math.floor(i/2);
   return 0;
 }
 function openBook(){
@@ -638,7 +666,7 @@ $('#cover').addEventListener('click', openBook);
 $('#cover').addEventListener('keydown', e => {
   if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openBook(); }});
 function turn(d){
-  const last = Math.ceil(pages.length/2) - 1;
+  const last = ONE ? pages.length - 1 : Math.ceil(pages.length/2) - 1;
   const to = spread + d;
   if(to < 0 || to > last) return;
   spread = to; sfx(); render(); remember();
@@ -646,7 +674,10 @@ function turn(d){
 $('#prev').addEventListener('click', () => turn(-1));
 $('#next').addEventListener('click', () => turn(1));
 /* 종이 아무 데나 — 왼쪽 면은 앞으로, 오른쪽 면은 뒤로 */
-document.querySelector('.page.left').addEventListener('click', () => turn(-1));
+document.querySelector('.page.left').addEventListener('click', e => {
+  if (ONE){ const r = e.currentTarget.getBoundingClientRect(); turn(e.clientX < r.left + r.width/2 ? -1 : 1); return; }
+  turn(-1);
+});
 document.querySelector('.page.right').addEventListener('click', () => turn(1));
 document.addEventListener('keydown', e => {
   if(!$('#reader').classList.contains('on')) return;
