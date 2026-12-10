@@ -1515,6 +1515,14 @@ function bootRoom(hostViewer, spot){
   function loadDiary(){
     if (D.loaded) return Promise.resolve();
     D.day = todayKey();
+    /* ⚠⚠ 1210 소로 — 아이패드 데스크톱판에서 첫 문장(씨앗)이 안 떴다. 「나의 베스페르」로 뜬 것이 단서 —
+       잠에서 깬 기기는 열쇠(로그인 토큰)가 막 시든 참이라, 그 틈에 부르면 손님(anon)으로 불린다.
+       씨앗 · 내 일기 함수는 로그인한 사람에게만 열려 있어 빈손이 오고, 빈 판이 그대로 굳었다.
+       → 부르기 전에 getSession 으로 열쇠를 먼저 새로 받는다. 그래도 빈손이면 굳히지 않고 다음에 다시 연다. */
+    var ready = sb ? sb.auth.getSession().catch(function(){ return null; }) : Promise.resolve(null);
+    return ready.then(function(){ return loadDiaryNow(); });
+  }
+  function loadDiaryNow(){
     var jobs = [ rpc("get_my_diary", { p_day:D.day }).catch(function(){ return []; }),
                  rpc("get_diary_seed", {}).catch(function(){ return []; }) ];
     if (sb) jobs.push(sb.auth.getUser().then(function(r){
@@ -1547,13 +1555,13 @@ function bootRoom(hostViewer, spot){
       WT.sec = open ? (+open.write_sec || 0) : 0;    /* 이어 쓰던 초안이면 그때까지 쓴 시간을 이어받는다 */
       WT.last = 0;
       paintGhost(); paintCount();
-      D.loaded = true;
+      D.loaded = !!(nick || seed || mine.length);   /* 1210 — 빈손(로그인 틈)이면 다음에 열 때 다시 받는다 */
     }).catch(function(e){
       console.warn("[EG] 일기 불러오기 실패:", e);
       paintPalette(1 + Math.floor(Math.random() * 12));
       $("dDate").textContent = dayLabel(D.day, D.seq);
       $("dWho").textContent  = "나의 베스페르";
-      D.loaded = true;
+      D.loaded = false;      /* 1210 — 실패는 굳히지 않는다 */
     });
   }
 
