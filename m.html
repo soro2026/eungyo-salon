@@ -593,8 +593,18 @@ function wire(){
   document.getElementById("btnReload").addEventListener("click", function(){ location.reload(); });
 
   document.getElementById("btnOut").addEventListener("click", async function(){
-    try{ await supa.auth.signOut({ scope:"local" }); }catch(e){}
-    location.replace("m.html");
+    /* 1210 소로 — 로그아웃이 안 먹혔다. supabase signOut 은 서버 /logout 이 실패하거나 늦으면
+         기기 속 열쇠를 지우지 않고 돌아온다 → 차림표가 그대로 다시 떴다.
+         서버 물음은 2초만 기다리고, 기기 속 열쇠(eungyo-auth*)는 어떤 경우에도 직접 지운다 */
+    this.disabled = true; this.textContent = "로그아웃 중…";
+    try{
+      await Promise.race([ supa.auth.signOut({ scope:"local" }), new Promise(function(r){ setTimeout(r, 2000); }) ]);
+    }catch(e){}
+    try{
+      Object.keys(localStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0 || /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); });
+      Object.keys(sessionStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0) sessionStorage.removeItem(k); });
+    }catch(e){}
+    location.replace("m.html?out=" + Date.now());
   });
 }
 
