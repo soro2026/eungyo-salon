@@ -43,13 +43,24 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
 .app{display:block;text-align:center;margin-top:10px;font-size:14px;color:#0d1f1d;text-decoration:none;
   border:1px solid #b9a77f;border-radius:20px;padding:9px 0}
 .empty{text-align:center;color:#8a7350;font-size:14px;padding:30px 0}
+/* 1210 소로 — 데스크톱과 한 규칙: 오늘 세 도시의 세 편만 열린다. 나머지는 상영표에 이름만(누를 수 없음) */
+.sec{font-family:'Cormorant Garamond',serif;font-size:13px;letter-spacing:.24em;color:#8a7350;text-align:center;margin:20px 0 8px}
+.city{font-size:12px;color:#8a7350;letter-spacing:.06em;margin-bottom:3px}
+.later{display:flex;gap:12px;align-items:baseline;padding:10px 2px;border-top:1px solid #e6dcc4;color:#9a8a6c}
+.later:last-child{border-bottom:1px solid #e6dcc4}
+.later .name{flex:1;font-size:14px;font-weight:400;color:#8f7f60}
+.later .when{flex:none;min-width:62px;font-size:12px;color:#ab9b7b;white-space:nowrap}
+.cities{display:flex;gap:8px;justify-content:center;margin:4px 0 6px}
+.cbtn{font:inherit;font-size:14px;color:#6b5a3e;background:#efe6d0;border:1px solid #cdbb92;border-radius:18px;padding:7px 16px;cursor:pointer}
+.cbtn.on{background:#0d1f1d;color:#f6f0e2;border-color:#0d1f1d}
+.foot{font-size:12.5px;line-height:1.75;color:#8a7350;text-align:center;margin-top:16px}
 </style>
 </head>
 <body>
 <div id="paper">
   <div class="top"><a class="back" href="m.html">← 차림표로</a></div>
   <div class="ttl"><div class="fr">Liberal Arts Forum</div><div class="ko">EG인문학 포럼</div></div>
-  <div class="lead">강연을 누르면 바로 열립니다.<br>차 안이나 운동 중에는 「유튜브 앱에서 듣기」로 들으시면<br>화면이 꺼져도 이어 듣기 좋습니다.</div>
+  <div class="lead">세 도시가 서로 다른 차례로 하루 한 편씩 겁니다.<br>도시 단추로 건너가 오늘의 강연을 들으세요.<br>차 안에서는 「유튜브 앱에서 듣기」가 좋습니다.<br>화면이 꺼져도 이어집니다.</div>
   <div id="list"><div class="empty">상영표를 불러오는 중…</div></div>
 </div>
 <script>
@@ -60,33 +71,84 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
 
   function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function render(films){
-    if (!films.length){ list.innerHTML = '<div class="empty">지금 걸린 강연이 없습니다.</div>'; return; }
-    list.innerHTML = films.map(function(f, i){
-      var t = Number(f.start_seconds) || 0;
-      return '<div class="film" data-v="'+esc(f.video_id)+'" data-t="'+t+'">'
-        +   '<div class="row">'
-        +     '<div class="num">'+(i+1)+'</div>'
-        +     '<div class="meta"><div class="name" data-name>'+esc(f.name || "…")+'</div>'
-        +       (f.star_name ? '<div class="star">✦ '+esc(f.star_name)+'</div>' : '')
-        +     '</div>'
-        +     '<div class="play">듣기</div>'
-        +   '</div>'
-        +   '<div class="box">'
-        +     '<div class="frame"></div>'
-        +     '<a class="app" href="https://youtu.be/'+esc(f.video_id)+(t ? '?t='+t : '')+'" target="_blank" rel="noopener">유튜브 앱에서 듣기</a>'
-        +   '</div>'
-        + '</div>';
-    }).join("");
-
-    /* 제목 — 이름 칸이 비어 있으면 유튜브에서 받아 온다 (앱 전당과 같은 길) */
-    films.forEach(function(f, i){
+  var CITY = { paris:"파리 라탱", london:"런던 웨스트민스터", newyork:"뉴욕 맨해튼" };
+  var CORDER = ["paris","london","newyork"];
+  var WD = "일월화수목금토";
+  /* ⚠ 셈은 terra openForumPanel · palais.html 과 한 벌 — (오늘 − 그 도시 기산일) % 편수 */
+  function idxOf(org, L, k){
+    var base = org.epoch ? new Date(org.epoch + "T00:00:00+09:00") : new Date();
+    var days = Math.floor((Date.now() - base) / 86400000) + (k || 0);
+    return ((days % L) + L) % L;
+  }
+  function dayLabel(k){
+    var d = new Date(new Date(Date.now() + k * 86400000).toLocaleString("en-US", { timeZone:"Asia/Seoul" }));
+    return (d.getMonth() + 1) + "/" + d.getDate() + "(" + WD[d.getDay()] + ")";
+  }
+  function filmRow(f, i, cityName){
+    var t = Number(f.start_seconds) || 0;
+    return '<div class="film" data-v="'+esc(f.video_id)+'" data-t="'+t+'">'
+      +   '<div class="row">'
+      +     '<div class="num">✦</div>'
+      +     '<div class="meta"><div class="name" data-name="'+esc(f.video_id)+'">'+esc(f.name || "…")+'</div>'
+      +       (f.star_name ? '<div class="star">✦ '+esc(f.star_name)+'</div>' : '')
+      +     '</div>'
+      +     '<div class="play">듣기</div>'
+      +   '</div>'
+      +   '<div class="box">'
+      +     '<div class="frame"></div>'
+      +     '<a class="app" href="https://youtu.be/'+esc(f.video_id)+(t ? '?t='+t : '')+'" target="_blank" rel="noopener">유튜브 앱에서 듣기</a>'
+      +   '</div>'
+      + '</div>';
+  }
+  /* ⭐ 1210 소로 — 「모바일에서는 뉴욕 · 런던으로 건너갈 방법이 없으니 단추 하나씩」.
+       위에 세 도시 단추 · 고른 도시의 오늘 한 편만 열리고, 아래는 그 도시의 앞날 상영표(누를 수 없음).
+       데스크톱 지구에서 핀을 골라 들어가는 일을 단추 하나가 대신한다. */
+  var FILMS = [], ORGS = [], CUR = null;
+  function render(films, orgs){
+    FILMS = films || []; ORGS = (orgs || []).slice().sort(function(a,b){ return CORDER.indexOf(a.city) - CORDER.indexOf(b.city); });
+    if (!ORGS.length) ORGS = [{ city:"paris", epoch:null }];
+    if (!FILMS.length){ list.innerHTML = '<div class="empty">지금 걸린 강연이 없습니다.</div>'; return; }
+    var saved = null; try{ saved = sessionStorage.getItem("eg_mforum_city"); }catch(e){}
+    CUR = ORGS.filter(function(o){ return o.city === saved; })[0] || ORGS[0];
+    paintCity();
+  }
+  function paintCity(){
+    var L = FILMS.length, o = CUR;
+    var html = '<div class="cities">' + ORGS.map(function(x){
+      return '<button class="cbtn' + (x === o ? ' on' : '') + '" data-c="' + esc(x.city) + '">' + esc((CITY[x.city] || x.city).split(" ")[0]) + '</button>';
+    }).join("") + '</div>';
+    html += '<div class="sec">' + esc(CITY[o.city] || "") + ' · 오늘의 한 편</div>';
+    html += filmRow(FILMS[idxOf(o, L, 0)], 0, CITY[o.city] || "");
+    if (L > 1){
+      html += '<div class="sec">PROGRAMME · 다가오는 상영</div>';
+      for (var k = 1; k < Math.min(L, 14); k++){
+        var f = FILMS[idxOf(o, L, k)];
+        html += '<div class="later"><div class="when">' + dayLabel(k) + '</div><div class="name" data-name="' + esc(f.video_id) + '">' + esc(f.name || "…") + '</div></div>';
+      }
+      html += '<div class="foot">' + L + '편이 하루에 한 편씩 돌아갑니다.<br>놓친 강연은 차례가 다른 도시에서 다시 만날 수 있습니다.</div>';
+    }
+    list.innerHTML = html;
+    fillTitles();
+  }
+  list.addEventListener("click", function(e){
+    var b = e.target.closest(".cbtn"); if (!b) return;
+    var c = b.getAttribute("data-c");
+    CUR = ORGS.filter(function(o){ return o.city === c; })[0] || CUR;
+    try{ sessionStorage.setItem("eg_mforum_city", c); }catch(e){}
+    paintCity();
+  });
+  var TITLE = {};
+  function fillTitles(){
+    FILMS.forEach(function(f){
       if (f.name || !f.video_id) return;
+      if (TITLE[f.video_id]){ list.querySelectorAll('[data-name="' + f.video_id + '"]').forEach(function(el){ el.textContent = TITLE[f.video_id]; }); return; }
+      /* 제목 — 이름 칸이 비어 있으면 유튜브에서 받아 온다 (앱 전당과 같은 길) */
       fetch("https://www.youtube.com/oembed?url=https%3A//www.youtube.com/watch%3Fv%3D" + f.video_id + "&format=json")
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(j){
-          var el = list.querySelectorAll("[data-name]")[i];
-          if (el && j && j.title) el.textContent = j.title;
+          if (!(j && j.title)) return;
+          TITLE[f.video_id] = j.title;
+          list.querySelectorAll('[data-name="' + f.video_id + '"]').forEach(function(el){ el.textContent = j.title; });
         }).catch(function(){});
     });
   }
@@ -110,10 +172,18 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
     film.scrollIntoView({ behavior:"smooth", block:"start" });
   });
 
-  fetch(SUPA_URL + "/rest/v1/palais_films?select=id,name,star_name,video_id,start_seconds&status=eq.active&order=sort.asc,id.asc",
-        { headers:{ apikey:SUPA_KEY, Authorization:"Bearer " + SUPA_KEY } })
+  var H = { headers:{ apikey:SUPA_KEY, Authorization:"Bearer " + SUPA_KEY } };
+  /* 1210 — 목록은 원본(파리 한 벌 · source_code 없는 줄)에서, 기산일은 도시마다 */
+  fetch(SUPA_URL + "/rest/v1/palais_orgs?select=code,city,epoch,source_code", H)
     .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function(rows){ render(Array.isArray(rows) ? rows : []); })
+    .then(function(orgs){
+      orgs = Array.isArray(orgs) ? orgs.filter(function(o){ return CITY[o.city]; }) : [];
+      var src = (orgs.filter(function(o){ return !o.source_code; })[0] || {}).code || "ildangbaek";
+      return fetch(SUPA_URL + "/rest/v1/palais_films?select=id,name,star_name,video_id,start_seconds&status=eq.active&org=eq."
+                   + encodeURIComponent(src) + "&order=sort.asc,id.asc", H)
+        .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function(rows){ render(Array.isArray(rows) ? rows : [], orgs); });
+    })
     .catch(function(e){
       console.warn("[EG] 상영표를 못 받았습니다:", e && e.message);
       list.innerHTML = '<div class="empty">상영표를 불러오지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</div>';
