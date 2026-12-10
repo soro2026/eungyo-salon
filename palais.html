@@ -181,6 +181,11 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;}
   border-radius:99px;padding:6px 15px;transition:.25s;
 }
 #guestBtn:hover{background:rgba(217,177,104,.14);border-color:var(--bronze-lit);}
+/* 1210 소로 — 오늘의 강연을 분더카머 1층 청음실에 담는다(음반과 같은 장부 · 같은 온도) */
+#keepBtn{font-size:12px;letter-spacing:.08em;white-space:nowrap;color:var(--bronze-lit);
+  border:1px solid rgba(166,124,61,.45);border-radius:99px;padding:6px 13px;transition:.25s;}
+#keepBtn:hover{background:rgba(217,177,104,.14);border-color:var(--bronze-lit);}
+#keepBtn.done{opacity:.55;cursor:default;}
 
 /* 작성 패널 */
 #guestForm{
@@ -277,6 +282,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;}
   </div>
   <div id="guestBar">
     <div id="flowerRow"></div>
+    <button id="keepBtn" hidden>🍎 청음실에 담기</button>
     <button id="guestBtn">방명록</button>
   </div>
 </div>
@@ -688,8 +694,27 @@ async function loadOrg(){
            letters:Array.isArray(data.letters)?data.letters:[] };
   if(data.screen_rect) SCREEN_RECT=Object.assign({},SCREEN_RECT,data.screen_rect);
   await loadFilms();                       /* 상영 목록 — 표가 먼저, 옛 배열은 폴백 */
-  applyRect(); paint(); loadNotes();
+  applyRect(); paint(); loadNotes(); paintKeep();
 }
+
+/* ══ 1210 소로 — 청음실에 담기 (eg_lecture_keep.js) ══
+   오늘의 한 편만 담긴다. 손님(입장 안 한 분)에게는 단추가 안 선다. */
+async function paintKeep(){
+  const b=$('#keepBtn'), pick=todaysPick();
+  if(!b || !window.EGLectureKeep || !pick || !pick.id){ if(b) b.hidden=true; return; }
+  const st=await EGLectureKeep.state(pick.id);
+  if(!st.in){ b.hidden=true; return; }
+  b.hidden=false;
+  b.textContent = st.kept ? '🍎 청음실에 있음' : '🍎 청음실에 담기';
+  b.classList.toggle('done', st.kept);
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest || !e.target.closest('#keepBtn')) return;
+  e.stopPropagation();
+  const pick=todaysPick(); if(!pick || !pick.id) return;
+  if($('#keepBtn').classList.contains('done')){ EGLectureKeep.toast('이미 청음실에 있는 강연입니다'); return; }
+  EGLectureKeep.ask({ id:pick.id, title:(pick.name || $('#playTitle').textContent || '').trim() }, paintKeep);
+}, true);
 
 
 applyRect(); applyTOD(); layoutHall(); layoutStage(); loadOrg();
@@ -707,6 +732,7 @@ addEventListener('load',()=>{
 </script>
 
 <!-- 폰에서 방을 나가는 문 (0730) — 액자 밖 + 폰일 때만 뜬다. eg_back.js 참조 -->
+<script src="eg_lecture_keep.js?v=1210a"></script>
 <script src="eg_back.js?v=20260729">
 console.log('%c[EG] palais v1.1 · 0808 · 상영목록 palais_films 표 · 유리막', 'color:#d9b168');
 </script>

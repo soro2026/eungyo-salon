@@ -43,6 +43,8 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
 .app{display:block;text-align:center;margin-top:10px;font-size:14px;color:#0d1f1d;text-decoration:none;
   border:1px solid #b9a77f;border-radius:20px;padding:9px 0}
 .empty{text-align:center;color:#8a7350;font-size:14px;padding:30px 0}
+.keep{display:block;width:100%;margin-top:8px;font:inherit;font-size:14px;color:#f6f0e2;background:#0d1f1d;border:0;border-radius:20px;padding:9px 0;cursor:pointer}
+.keep.done{background:#e7dcc2;color:#6b5a3e}
 /* 1210 소로 — 데스크톱과 한 규칙: 오늘 세 도시의 세 편만 열린다. 나머지는 상영표에 이름만(누를 수 없음) */
 .sec{font-family:'Cormorant Garamond',serif;font-size:13px;letter-spacing:.24em;color:#8a7350;text-align:center;margin:20px 0 8px}
 .city{font-size:12px;color:#8a7350;letter-spacing:.06em;margin-bottom:3px}
@@ -60,7 +62,7 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
 <div id="paper">
   <div class="top"><a class="back" href="m.html">← 차림표로</a></div>
   <div class="ttl"><div class="fr">Liberal Arts Forum</div><div class="ko">EG인문학 포럼</div></div>
-  <div class="lead">세 도시가 서로 다른 차례로 하루 한 편씩 겁니다.<br>도시 단추로 건너가 오늘의 강연을 들으세요.<br>차 안에서는 「유튜브 앱에서 듣기」가 좋습니다.<br>화면이 꺼져도 이어집니다.</div>
+  <div class="lead">세 도시가 서로 다른 차례로 하루 한 편씩 겁니다.<br>마음에 남은 강연은 「🍎 청음실에 담기」로<br>분더카머 1층 청음실에 들여 두면<br>상영일이 지나도 언제든 다시 들을 수 있습니다.</div>
   <div id="list"><div class="empty">상영표를 불러오는 중…</div></div>
 </div>
 <script>
@@ -97,6 +99,7 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
       +   '<div class="box">'
       +     '<div class="frame"></div>'
       +     '<a class="app" href="https://youtu.be/'+esc(f.video_id)+(t ? '?t='+t : '')+'" target="_blank" rel="noopener">유튜브 앱에서 듣기</a>'
+      +     '<button class="keep" data-id="'+esc(f.id)+'" hidden>🍎 청음실에 담기</button>'
       +   '</div>'
       + '</div>';
   }
@@ -129,6 +132,7 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
     }
     list.innerHTML = html;
     fillTitles();
+    paintKeep();
   }
   list.addEventListener("click", function(e){
     var b = e.target.closest(".cbtn"); if (!b) return;
@@ -136,6 +140,22 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
     CUR = ORGS.filter(function(o){ return o.city === c; })[0] || CUR;
     try{ sessionStorage.setItem("eg_mforum_city", c); }catch(e){}
     paintCity();
+  });
+  /* 1210 소로 — 오늘의 한 편을 분더카머 1층 청음실에 담는다(eg_lecture_keep.js) */
+  function paintKeep(){
+    var b = list.querySelector(".keep"); if (!b || !window.EGLectureKeep) return;
+    EGLectureKeep.state(b.getAttribute("data-id")).then(function(st){
+      if (!st.in){ b.hidden = true; return; }
+      b.hidden = false; b.textContent = st.kept ? "🍎 청음실에 있음" : "🍎 청음실에 담기"; b.classList.toggle("done", st.kept);
+    });
+  }
+  list.addEventListener("click", function(e){
+    var b = e.target.closest(".keep"); if (!b) return;
+    e.stopPropagation();
+    if (b.classList.contains("done")){ EGLectureKeep.toast("이미 청음실에 있는 강연입니다"); return; }
+    var id = Number(b.getAttribute("data-id"));
+    var nm = b.closest(".film").querySelector("[data-name]");
+    EGLectureKeep.ask({ id:id, title: nm ? nm.textContent.trim() : "" }, paintKeep);
   });
   var TITLE = {};
   function fillTitles(){
@@ -154,7 +174,7 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
   }
 
   list.addEventListener("click", function(e){
-    if (e.target.closest(".app")) return;               /* 앱 링크는 그대로 */
+    if (e.target.closest(".app") || e.target.closest(".keep")) return;   /* 앱 링크 · 담기는 그대로 */
     var row = e.target.closest(".row"); if (!row) return;
     var film = row.parentNode;
     var wasOpen = film.classList.contains("open");
@@ -190,5 +210,6 @@ body{font-family:'Noto Serif KR',serif;background:#0d1f1d;color:#2c2317;min-heig
     });
 })();
 </script>
+<script src="eg_lecture_keep.js?v=1210a"></script>
 </body>
 </html>
