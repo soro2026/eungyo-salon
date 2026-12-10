@@ -289,6 +289,21 @@ body.dim .sub{background:rgba(255,240,208,.12)}
 (function(){
 "use strict";
 
+/* ══ 1210 소로 — 로그아웃 뒤 ?out= 으로 돌아왔으면, 클라이언트를 만들기 **전에** 열쇠를 한 번 더 지운다.
+     앞 화면에서 늦게 끝난 열쇠 갱신이 떠나는 순간 열쇠를 도로 써 넣을 수 있어서다 ══ */
+function egWipeAuth(){
+  try{
+    Object.keys(localStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0 || /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); });
+    Object.keys(sessionStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0) sessionStorage.removeItem(k); });
+  }catch(e){}
+}
+try{
+  if (new URLSearchParams(location.search).has("out")){
+    egWipeAuth();
+    history.replaceState(null, "", location.pathname);
+  }
+}catch(e){}
+
 /* ══ Supabase ══ */
 var SUPA_URL = "https://cyhlotwdisjvoxvfkpnd.supabase.co";
 var SUPA_KEY = "sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR";
@@ -597,13 +612,11 @@ function wire(){
          기기 속 열쇠를 지우지 않고 돌아온다 → 차림표가 그대로 다시 떴다.
          서버 물음은 2초만 기다리고, 기기 속 열쇠(eungyo-auth*)는 어떤 경우에도 직접 지운다 */
     this.disabled = true; this.textContent = "로그아웃 중…";
+    try{ supa.auth.stopAutoRefresh(); }catch(e){}      /* 떠나는 사이 열쇠를 새로 받아 도로 써 넣지 않게 */
     try{
       await Promise.race([ supa.auth.signOut({ scope:"local" }), new Promise(function(r){ setTimeout(r, 2000); }) ]);
     }catch(e){}
-    try{
-      Object.keys(localStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0 || /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); });
-      Object.keys(sessionStorage).forEach(function(k){ if (k.indexOf("eungyo-auth") === 0) sessionStorage.removeItem(k); });
-    }catch(e){}
+    egWipeAuth();
     location.replace("m.html?out=" + Date.now());
   });
 }
