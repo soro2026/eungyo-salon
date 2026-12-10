@@ -1100,6 +1100,9 @@
   .nb-art a{ display:inline-block; margin-top:4px; font-size:13.5px; color:var(--c-accent); text-decoration:none;
     border:1px solid var(--c-accent); border-radius:999px; padding:7px 16px; }
   .nb-foot{ text-align:center; font-size:12px; color:var(--c-muted); padding-top:14px; }
+  .nb-fig{ margin:6px 0 16px; }
+  .nb-fig img{ display:block; width:100%; height:auto; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.18); }
+  .nb-fig figcaption{ font-size:12px; color:var(--c-muted); text-align:center; margin-top:7px; line-height:1.6; }
   html.m-mode .nb-art{ padding-left:4px; }
 
   /* ══ 이용약관 · 개인정보 시트 (1210) ══ */
@@ -3101,11 +3104,23 @@ function openSheet(k){
    ⭐ 고정(pinned) 먼저, 그다음 최신순. 번호는 오래된 글이 1번(게시판 결).
    ⚠ 7일 안의 글에는 점 하나 — 숫자 배지가 아니라 안부다(헌장 9.2 결). */
 let NOTICES = null;
+/* 1210 — 공지 본문 · 그림. 한 문단을 [그림 N] 으로 두면 그 자리에 images[N-1] 이 선다(캡션은 cap). 안 부른 그림은 끝에 */
+function artBody(n, esc){
+  const imgs = Array.isArray(n.images) ? n.images : [], used = {};
+  const fig = i => { const g = imgs[i]; if(!g || !/^https:\/\//.test(g.src || '')) return ''; used[i] = 1;
+    return '<figure class="nb-fig"><img src="' + esc(g.src) + '" alt="" loading="lazy">' + (g.cap ? '<figcaption>' + esc(g.cap) + '</figcaption>' : '') + '</figure>'; };
+  let h = String(n.body || '').split(/\n\s*\n/).map(p => {
+    const m = p.trim().match(/^\[그림\s*(\d+)\]$/);
+    return m ? fig(+m[1] - 1) : '<p>' + esc(p.trim()) + '</p>';
+  }).join('');
+  imgs.forEach((g, i) => { if(!used[i]) h += fig(i); });
+  return h;
+}
 async function drawNotice(){
   const box = document.getElementById('nb'); if(!box) return;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   try{
-    if(!NOTICES) NOTICES = await sbFetch('/rest/v1/eg_notices?select=id,title,body,posted_on,pinned,link_label,link_url&published=eq.true&order=pinned.desc,posted_on.desc,id.desc') || [];
+    if(!NOTICES) NOTICES = await sbFetch('/rest/v1/eg_notices?select=id,title,body,posted_on,pinned,link_label,link_url,images&published=eq.true&order=pinned.desc,posted_on.desc,id.desc') || [];
   }catch(e){ box.innerHTML = '<div class="hint">공지를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>'; return; }
   if(!NOTICES.length){ box.innerHTML = '<div class="hint">아직 올라온 공지가 없습니다.</div>'; return; }
   const order = NOTICES.slice().sort((a,b) => (a.posted_on < b.posted_on ? -1 : a.posted_on > b.posted_on ? 1 : a.id - b.id));
@@ -3121,7 +3136,7 @@ async function drawNotice(){
       +   '<span class="nb-d">' + fmt(n.posted_on) + '</span>'
       + '</button>'
       + '<div class="nb-art">'
-      +   String(n.body || '').split(/\n\s*\n/).map(p => '<p>' + esc(p.trim()) + '</p>').join('')
+      +   artBody(n, esc)
       +   (n.link_url && /^https:\/\//.test(n.link_url) ? '<a href="' + esc(n.link_url) + '" target="_blank" rel="noopener">' + esc(n.link_label || '자세히 보기') + ' →</a>' : '')
       + '</div></div>').join('')
     + '<div class="nb-foot">모두 ' + NOTICES.length + '건</div>';
