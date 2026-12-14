@@ -46,10 +46,10 @@ function drawPass(ctx, W, H, P, F) {
   spaced('EG UNIVERSE', 64, 84, 17);         /* 자간은 한 자씩 직접 띄운다 — 브라우저를 가리지 않는다 (0919 소로) */
   ctx.fillStyle = '#E9D9A8'; ctx.font = '400 25px ' + S;
   ctx.textAlign = 'right';
-  ctx.fillText(VIP ? 'BOARDING PASS  |  초대권 · 1년' : AMI ? 'BOARDING PASS  |  벗 초대장 · 3주' : P.kind === 'beta' ? 'BETA BOARDING PASS  |  베타 초대권 · 3주' : 'BOARDING PASS  |  준회원 바우처 · 2주', CUT - 40, 82);
+  ctx.fillText(VIP ? 'BOARDING PASS  |  초대권 · 1년' : AMI ? 'BOARDING PASS  |  벗 초대장' : P.kind === 'beta' ? 'BETA BOARDING PASS  |  베타 초대권 · 3주' : 'BOARDING PASS  |  준회원 바우처 · 2주', CUT - 40, 82);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#E9D9A8'; ctx.font = '400 22px ' + S;
-  ctx.fillText(VIP ? 'INVITATION · 1 YEAR' : AMI ? 'FRIEND · 3 WEEKS' : P.kind === 'beta' ? 'BETA · 3 WEEKS' : 'PRE-MEMBER · 2 WEEKS', CUT + 44, 82);   /* 0923 소로 — 이름표와 같은 말 */
+  ctx.fillText(VIP ? 'INVITATION · 1 YEAR' : AMI ? 'FRIEND' : P.kind === 'beta' ? 'BETA · 3 WEEKS' : 'PRE-MEMBER · 2 WEEKS', CUT + 44, 82);   /* 0923 소로 — 이름표와 같은 말 */
 
   /* 절취선 + 위아래 홈 */
   ctx.save();
@@ -84,7 +84,7 @@ function drawPass(ctx, W, H, P, F) {
   label(760, 362, 'VALID', '본 PASS의 입력 유효기간');
   ctx.fillStyle = INK; ctx.font = '500 ' + fit(ctx, P.from + ' — ' + P.to, 500, 38, 340, S) + 'px ' + S;
   ctx.fillText(P.from + ' — ' + P.to, 760, 428);
-  const stay = VIP ? '도착한 날로부터 1년 머무실 수 있습니다.' : (AMI || P.kind === 'beta') ? '도착한 날로부터 3주 체류 가능합니다.' : '도착한 날로부터 2주 체류 가능합니다.';
+  const stay = VIP ? '도착한 날로부터 1년 머무실 수 있습니다.' : AMI ? '모든 곳을 마음껏 이용하실 수 있습니다.' : (P.kind === 'beta') ? '도착한 날로부터 3주 체류 가능합니다.' : '도착한 날로부터 2주 체류 가능합니다.';
   ctx.fillStyle = SOFT; ctx.font = '400 ' + fit(ctx, stay, 400, 24, 340, S) + 'px ' + S;
   ctx.fillText(stay, 760, 470);
   rule(760, 496, 340);
