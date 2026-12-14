@@ -234,7 +234,7 @@
   .e-sub b{ color:var(--e-sub); font-weight:400; }
   /* ⭐ 0923 — 머리 한 줄 곁 버튼. 베타 D-3 부터 둘, 그 밖엔 하나 (결정문 0923 10호) */
   .e-plan-btns{ display:flex; gap:calc(var(--u) * 0.4); margin-top:calc(var(--u) * 0.5); flex-wrap:wrap; }
-  .e-plan-btns[hidden], .e-chip[hidden]{ display:none; }
+  .e-plan-btns[hidden], .e-chip[hidden], .cm[hidden]{ display:none; }
   .e-plan-btn{
     font:inherit; font-size:calc(var(--u) * 0.76); cursor:pointer;
     color:var(--e-acc); background:transparent;
@@ -2125,6 +2125,7 @@ function planLine(m){
     case 'beta':      return `체험 기간 · <b>D-${left}</b>`;
     case 'associate': return `준회원 · <b>D-${left}</b>`;
     case 'invitatio': return '초대 손님';          /* ⭐ 0929 — 소로가 모신 분. 날 수를 세어 보여 드리지 않는다 */
+    case 'open':      return '&nbsp;';              /* ⭐ 1214 — 개인은 영원히 무료. 셀 날도 낼 값도 없다 */
     default:          return '체험 기간이 끝났습니다';
   }
 }
@@ -2133,6 +2134,7 @@ function planSide(m){
   if(m.state === 'member')  return m.next ? `다음 ${md(m.next.pay_day)}` : '정회원';
   if(m.state === 'founder') return `${md(m.founder_until)}까지`;
   if(m.state === 'invitatio') return '초대 손님';
+  if(m.state === 'open') return '';
   if(left !== null)         return `D-${left}`;
   return '신청 가능';
 }
@@ -2146,6 +2148,9 @@ async function loadPlan(){
   const line = document.getElementById('p-plan');
   if(line) line.innerHTML = planLine(MEM);
   setText('r-plan-side', planSide(MEM));
+  /* ⭐ 1214 — 값을 낸 적 없는 분께는 「구독 관리」 줄 자체를 두지 않는다 */
+  const planBtn = document.querySelector('[data-sheet="plan"]');
+  if(planBtn) planBtn.hidden = (MEM.state === 'open' && !(MEM.history || []).length);
 
   const box = document.getElementById('p-plan-btns');
   if(box){
@@ -2183,10 +2188,10 @@ function drawPlan(focus){
   }else if(m.stay){
     now.push(`<div class="pl-big">${m.state === 'associate' ? '준회원' : '체험 기간'}</div>`);
     now.push(`<div class="pl-row"><span>남은 날</span><span>D-${m.stay.days_left}</span></div>`);
-  }else{
+  }else if(m.state !== 'open'){
     now.push(`<div class="pl-big">체험 기간이 끝났습니다</div>`);
   }
-  out.push(`<div class="pl-sec">${now.join('')}</div>`);
+  if(now.length) out.push(`<div class="pl-sec">${now.join('')}</div>`);
 
   /* ② 결제 수단 */
   if(m.method){
