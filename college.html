@@ -1505,7 +1505,7 @@ body.is-admin #ttBtn{display:block;}
           <li>회차마다 남기는 것이 넷입니다 — 완독 표시(🔥 깊이 읽었다 · 📖 읽었다 · 🌫️ 겨우 지나왔다) · 주요 내용 · 나의 의견과 질문 · 소요 시간(자동 기록, 본인만 봅니다).</li>
           <li>넷을 채우면 그 회차에 초록불이 켜지고, <b>같은 회차를 걸은 동료들의 흔적</b>이 열립니다. 대목마다 댓글로 격려와 의견을 나눌 수 있습니다.</li>
           <li><b>시험도 퀴즈도 없습니다.</b> 완독 표시 세 가지 모두 통과입니다 — 검문이 아니라 날씨 기록입니다.</li>
-          <li>정회원은 <b>동시에 세 권까지</b> 걸을 수 있습니다. 한 권 한 권에 오래 머무르실 수 있도록 세 권에서 멈춥니다.</li>
+          <li>한 사람이 <b>동시에 세 권까지</b> 걸을 수 있습니다. 한 권 한 권에 오래 머무르실 수 있도록 세 권에서 멈춥니다.</li>
         </ul>
       </div>
 
@@ -2256,7 +2256,8 @@ let COLLEGE_UNIFIED=true;
 const CITY_KO={paris:'파리',newyork:'뉴욕',london:'런던'};
 /* 좌석(수강신청)은 정회원만 — 살아 있는 회비 · 파운더 90일 · 살롱지기. 예약 · 종은 누구나 (결정문 6호).
  *  DB 문지기 eg_college_seat_guard 가 같은 판정(eg_is_full_member)으로 한 번 더 막는다. */
-const isFullMember=()=>isSalonKeeper||memState==='member'||memState==='founder';
+/* ⭐ 1214 — 개인은 영원히 무료(1211 결정문). 수강 신청은 로그인한 누구나 · 3권 제한만 남는다 */
+const isFullMember=()=>isSalonKeeper||!!memState;
 async function resolveHall(){
   const { data } = await supa.from('terra_pins').select('id,city,name,sort')
     .eq('kind','college').eq('active',true).order('sort');
@@ -3018,12 +3019,12 @@ function bpActHtml(b){
   if(ph==='teaser'||ph==='later') return `<span class="bp-say">수강 신청 날짜는 곧 알려 드립니다.<br>${esc(LATER_NOTE)}</span>`;
   if(ph==='reserving'){
     /* 1104 저녁 소로 — 예약 폐기 · 수강 신청으로 통일. 신청 전 구간은 단추 없이 날짜만 */
-    return `<span class="bp-say">수강 신청은 <b>${c.confirm_start?dstr(c.confirm_start):'곧'}</b>부터 받습니다<br>${dstr(w1)}부터 1주 차가 시작됩니다 · 정회원</span>`;
+    return `<span class="bp-say">수강 신청은 <b>${c.confirm_start?dstr(c.confirm_start):'곧'}</b>부터 받습니다<br>${dstr(w1)}부터 1주 차가 시작됩니다</span>`;
   }
   if(ph==='enrolling')
-    return `<button class="bp-btn" type="button" onclick="confirmSeat(${c.id})">수강 신청하기</button><span class="bp-say"><b>${dstr(w1)}</b>부터 1주 차가 시작됩니다 · 정회원</span>`;
+    return `<button class="bp-btn" type="button" onclick="confirmSeat(${c.id})">수강 신청하기</button><span class="bp-say"><b>${dstr(w1)}</b>부터 1주 차가 시작됩니다</span>`;
   /* prep · running · preview — 신청 자리는 출발 안내 화면이 가른다 */
-  return `<button class="bp-btn" type="button" onclick="closeBook();openClass(${c.id})">수강 신청하기</button><span class="bp-say">매주 월요일에 1주 차가 시작됩니다 · 정회원</span>`;
+  return `<button class="bp-btn" type="button" onclick="closeBook();openClass(${c.id})">수강 신청하기</button><span class="bp-say">매주 월요일에 1주 차가 시작됩니다</span>`;
 }
 function bpHtml(b){
   const list=BP_EDS[b.id]||[], first=list[0], st=b.star_id?BP_STAR[b.star_id]:null;
@@ -3364,7 +3365,7 @@ function openClass(cid){
   const fin=endDate(c.start_date,wk);
   if(fin) f.push(['완주 예정', fin]);
   if(c.kind==='premiere'&&c.min_members) f.push(['개강 조건', `최소 ${c.min_members}명이 모이면 개강합니다`]);
-  f.push(['자격', '등록은 정회원 · 둘러보기는 누구나']);
+  f.push(['자격', '누구나']);
   if(HERE) f.push(['콜레주', esc(CITY_KO[HERE.city]||HERE.city)+' 콜레주']);
   document.getElementById('cv-facts').innerHTML=
     f.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');
@@ -3437,7 +3438,7 @@ function renderApply(c,b){
   /* ⑤ 아직 수강 신청하지 않은 사람 — 구간별 */
   if(ph==='reserving'){
     h.textContent=`수강 신청은 ${c.confirm_start?dstr(c.confirm_start)+'부터':'곧'} 받습니다`;
-    p.innerHTML=`${c.start_date?'<b>'+dstr(c.start_date)+'</b>부터 1주 차가 시작됩니다. ':''}수강 신청은 정회원부터입니다.`;
+    p.innerHTML=`${c.start_date?'<b>'+dstr(c.start_date)+'</b>부터 1주 차가 시작됩니다. ':''}`;
     ac.innerHTML=shelf;
   }else if(ph==='enrolling' && !isFullMember()){
     h.textContent='수강 신청을 받고 있습니다';
