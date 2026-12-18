@@ -10,6 +10,8 @@
    ⭐ 결정문 — 1101 진행방식 · 1101 목록 · 1110 미션카드33 · 1111(하루 최대 두 곳 · 아코디언 · 축제판)
    ⚠ 쓰는 쪽은 페이지의 전역 supa(supabase 클라이언트)를 빌린다. 없으면 조용히 쉰다.
    ⚠ 「12 / 33」 같은 분모는 어디에도 적지 않는다. 오늘 마친 수는 동그라미 둘로만.
+   ⭐ 1218 웰컴센터 — 같은 판 · 같은 손을 처음 오신 분의 기초과정이 함께 쓴다. 서버가 course 를 내려주면
+     말씨만 갈아입는다(대원 화면은 그대로). 대원 몫(합류 선물 · 홈페이지 인용 · 33 귀환 축포 · 귀환 선물)은 대원에게만.
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
   if (window.egMission) return;
@@ -266,6 +268,34 @@
       </div>
     </details>`;
 
+  /* 1218 웰컴센터 안내 — 배치안 v0.2 · 결정문 1207(묶음 다 마치면 바로 다음 · 하루 두 장 · 첫 카드 10알) */
+  const GUIDE_WC = `
+    <details class="egm-guide" id="egm-guide">
+      <summary><span class="egm-ghead">웰컴센터는 이렇게 걷습니다 <em>하루에 카드 두 장까지 마칠 수 있습니다</em></span><span class="egm-gfold"></span></summary>
+      <div class="egm-gbody">
+        <ol class="egm-steps">
+          <li><b>카드 고르기</b>열린 묶음 가운데 마음이 가는 한 장을 골라 [카드 시작]을 누릅니다. 번호 순서는 상관없습니다.</li>
+          <li><b>단서 따라가기</b>카드를 시작하는 순간, 타륜에 그 방으로 가는 메뉴의 불이 켜집니다. 한번 켜진 불은 꺼지지 않습니다. 판을 접고 단서를 따라가세요.</li>
+          <li><b>그 자리에 닿기</b>맞는 곳에 닿으면 화면에 「찾았습니다」가 뜨고, 그때 물음 하나가 열립니다. 정답을 맞히는 물음이 아니라 당신에게로 돌아오는 물음입니다.</li>
+          <li><b>소감 남기기</b>물음을 곁에 두고 떠오르는 대로 적습니다. 첫 묶음은 50자, 그다음은 100자가 문턱일 뿐 길이 제한은 없습니다. 잘 쓰려 애쓰지 않으셔도 됩니다.</li>
+          <li><b>카드가 뒤집힘</b>저장하면 카드가 뒤집히고 황금사과가 도착합니다. 같은 카드를 먼저 마친 분들의 소감도 이때 열립니다.</li>
+        </ol>
+        <ul class="egm-facts">
+          <li class="key">하루 최대 두 장</li>
+          <li>한 번에 한 장씩 — 진행 중인 카드를 소감까지 마치면 다음 카드를 고를 수 있습니다</li>
+          <li>지금 묶음을 다 마치시면 <b>바로 다음 묶음</b>이 열립니다</li>
+          <li>첫 카드를 마치면 축하 선물 <b>황금사과 10알</b> · 그다음은 한 장에 <b>1알</b></li>
+          <li>마지막 한 장까지 마치시면 <b>수료</b> — 타륜의 모든 메뉴에 불이 켜집니다</li>
+          <li>중간에 쉬어 가셔도 <b>아무 일 없습니다</b>. 내 속도로 걸으세요</li>
+          <li>소감은 [내 소감]에서 <b>언제든 고쳐 쓸 수</b> 있습니다</li>
+        </ul>
+      </div>
+    </details>`;
+
+  let COURSE = null, GUIDE_FOR = null;
+  const WCX = () => COURSE === '웰컴센터';
+  const VO = () => WCX() ? '다른 분들의 소감' : '대원들의 소감';
+  const ORD = n => ['', '첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째'][n] || (n + '번째');
   let root, B = null, SEL = 0, CUR = null, NEWEST = false, toastTimer = null, BUSY = false;
   const $ = id => document.getElementById(id);
   const store = { get:(k)=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },
@@ -280,10 +310,10 @@
       <div class="egm-veil" id="egm-veil"></div>
       <section class="egm-board" id="egm-board" aria-label="미션 카드" role="dialog">
         <button class="egm-bx" type="button" id="egm-bx" aria-label="접기">✕</button>
-        <div class="egm-eyebrow">EG탐험대</div>
-        <h2 class="egm-title">미션 카드</h2>
+        <div class="egm-eyebrow" id="egm-eyebrow">EG탐험대</div>
+        <h2 class="egm-title" id="egm-btitle">미션 카드</h2>
         <div class="egm-who" id="egm-who">—</div>
-        ${GUIDE}
+        <div id="egm-guidebox">${GUIDE}</div>
         <div class="egm-status" id="egm-status"></div>
         <div id="egm-stage"></div>
         <div class="egm-next" id="egm-next"></div>
@@ -296,14 +326,14 @@
         <p class="egm-mhow" id="egm-m-how"><b>이렇게 쓰시면 됩니다</b> — 방금 본 것과 떠오른 생각, 기억 하나를 이어 적어도 좋고, 물음과 조금 멀어져도 괜찮습니다. <span id="egm-m-min">200</span>자를 넘기면 [저장]이 켜집니다.</p>
         <textarea class="egm-ta" id="egm-m-ta" placeholder="떠오르는 대로 적어 주세요."></textarea>
         <div class="egm-hint" id="egm-m-hint">조금 더 적어 주세요</div>
-        <label class="egm-consent"><input type="checkbox" id="egm-m-ok"><span>이 소감을 EG유니버스 홈페이지에 인용해도 좋습니다.<small>닉네임과 탐험대원 번호가 함께 실립니다. 언제든 [내 소감]에서 바꿀 수 있습니다.</small></span></label>
+        <label class="egm-consent" id="egm-m-oklab"><input type="checkbox" id="egm-m-ok"><span>이 소감을 EG유니버스 홈페이지에 인용해도 좋습니다.<small>닉네임과 탐험대원 번호가 함께 실립니다. 언제든 [내 소감]에서 바꿀 수 있습니다.</small></span></label>
         <div class="egm-merr" id="egm-m-err" hidden></div>
         <div class="egm-mrow"><button class="egm-mbtn line" type="button" id="egm-m-later">나중에</button><button class="egm-mbtn" type="button" id="egm-m-save" disabled>저장</button></div>
         <p class="egm-mafter" id="egm-m-after">저장하면 카드가 뒤집히고 황금사과 한 알이 도착합니다. 쓰던 글은 [나중에]를 눌러도 남아 있습니다.</p>
       </div>
       <div class="egm-modal" id="egm-voices" role="dialog" aria-modal="true">
         <div class="egm-eyebrow" id="egm-v-no">—</div>
-        <div class="egm-title" style="font-size:22px">대원들의 소감</div>
+        <div class="egm-title" id="egm-v-title" style="font-size:22px">대원들의 소감</div>
         <div class="egm-vtabs"><button type="button" id="egm-v-first">먼저 쓴 순서로</button><button type="button" id="egm-v-new">최신순으로 읽기</button></div>
         <div id="egm-v-list"></div>
         <div class="egm-mrow"><button class="egm-mbtn line" type="button" id="egm-v-close" style="flex:1">닫기</button></div>
@@ -388,6 +418,7 @@
     let d = null;
     try{ const r = await c.rpc('eg_mission_now'); d = r && r.data; }catch(e){ return null; }
     window.__egmNow = d;
+    if (d && d.course) COURSE = d.course;
     mount();
     const o = d && d.ok ? d.open : null;
     /* 안전망(1112) — 진행 중인데 아직 안 닿은 카드면 서버에 한 번 물어본다.
@@ -422,8 +453,8 @@
   function nextText(n){
     if (!n) return '';
     /* 1207 새벽 소로 — 토요일 고정을 걷음. 지금 열린 카드를 다 마치면 다음 묶음이 열린다(eg_mission_released) */
-    if (n.title) return '마지막 카드 「' + n.title + '」은 지금 열린 카드를 모두 마치시는 대로 열립니다.';
-    return '지금 열린 카드를 모두 마치시는 대로 다음 미션 카드 ' + (NUM[n.count] || n.count) + ' 장이 열립니다.';
+    if (n.title) return '마지막 카드 「' + n.title + '」' + (WCX() ? '는' : '은') + ' 지금 열린 카드를 모두 마치시는 대로 열립니다.';
+    return '지금 열린 카드를 모두 마치시는 대로 다음 ' + (WCX() ? '묶음 카드 ' : '미션 카드 ') + (NUM[n.count] || n.count) + ' 장이 열립니다.';
   }
   function nextShort(n){
     if (!n) return '';
@@ -438,9 +469,16 @@
     let s;
     if (d.wait_text) s = d.wait_text + ' 출항하는 날 첫 카드가 열립니다';
     else if (o) s = (o.reached ? '닿았습니다 · 소감 쓰기 · ' : '진행 중 · ') + pad(o.no) + ' ' + o.title;
+    else if (d.course === '웰컴센터'){
+      /* 1218 — 배낭 맨 위 한 줄은 「EG웰컴센터」(1207 소로) */
+      if (d.graduated) s = d.graduated + ' 수료 · 모든 방이 열렸습니다';
+      else if ((d.done_today || 0) >= (d.daily_max || 2)) s = '오늘 두 장 마침 · 내일 다시';
+      else s = '처음 오신 분의 기초과정' + (d.batch ? ' · ' + ORD(d.batch) + ' 묶음' : '');
+    }
     else if ((d.done_today || 0) >= (d.daily_max || 2)) s = '오늘 두 곳 탐험' + (d.next ? ' · ' + nextShort(d.next) : '');
     else s = '하루 최대 두 곳' + (d.next ? ' · ' + nextShort(d.next) : '');
     sub.textContent = s;
+    if (d.course === '웰컴센터') main.textContent = 'EG웰컴센터';
     const fresh = d.batch && Number(store.get('egm_seen_batch') || 0) < d.batch;
     main.parentElement.querySelectorAll('.pol-new').forEach(x => x.remove());
     if (fresh){ const b = document.createElement('span'); b.className = 'pol-new'; b.textContent = 'NEW'; main.parentElement.appendChild(b); }
@@ -455,6 +493,7 @@
     if (error || !data){ toast('카드판을 여는 데 잠시 문제가 생겼습니다. 다시 눌러 주세요.', null, null, 4000); return; }
     if (!data.ok){ toast(data.why === 'not_crew' ? '미션 카드는 탐험대원만 펼칠 수 있습니다.' : '로그인한 뒤에 펼칠 수 있습니다.', null, null, 4000); return; }
     B = data;
+    if (B.course) COURSE = B.course;
     const open = B.cards.findIndex(x => x.state === 'open' || x.state === 'reached');
     if (open >= 0) SEL = open; else if (SEL >= B.cards.length) SEL = 0;
     paintBoard();
@@ -479,6 +518,9 @@
     else if (o) t = o.state === 'reached'
       ? '<b>' + pad(o.no) + ' ' + esc(o.title) + '</b>에 닿았습니다. 카드의 [소감 쓰기]로 소감을 남기시면 카드가 뒤집힙니다.'
       : '<b>' + pad(o.no) + ' ' + esc(o.title) + '</b>을 찾아가는 중입니다. 판을 접고 단서를 따라가 보세요.';
+    else if (WCX() && B.graduated && done < max) t = '<b>' + esc(B.graduated) + ' 수료하셨습니다.</b> 이제 이 우주의 모든 방이 열려 있습니다.';
+    else if (WCX()) t = done >= max ? '<b>오늘은 카드 두 장을 마치셨습니다.</b> 내일 다시 새 카드를 고르실 수 있습니다.'
+      : (done === 1 ? '오늘 <b>한 장을 더</b> 마치실 수 있습니다.' : '오늘 <b>두 장까지</b> 마치실 수 있습니다. 마음이 가는 카드를 골라 [카드 시작]을 누르세요.');
     else if (done >= max) t = '<b>오늘은 두 곳을 탐험하셨습니다.</b> 내일 다시 새 카드를 고르실 수 있습니다.';
     else if (done === 1) t = '오늘 <b>한 곳을 더</b> 탐험하실 수 있습니다.';
     else t = '오늘 <b>두 곳까지</b> 탐험하실 수 있습니다. 마음이 가는 카드를 골라 [미션 시작]을 누르세요.';
@@ -498,9 +540,9 @@
       let why = '';
       if (c.gate) why = esc(c.gate.msg);
       else if (anyOpen) why = '진행 중인 카드를 소감까지 마치시면 시작할 수 있습니다.';
-      else if (full) why = '오늘은 두 곳을 탐험하셨습니다. 내일 시작할 수 있습니다.';
+      else if (full) why = WCX() ? '오늘은 카드 두 장을 마치셨습니다. 내일 시작할 수 있습니다.' : '오늘은 두 곳을 탐험하셨습니다. 내일 시작할 수 있습니다.';
       back += '<span class="egm-frt">' + esc(c.front) + '</span>'
-        + '<button class="egm-btn" type="button" data-act="start" data-no="' + c.no + '"' + (why ? ' disabled' : '') + '>미션 시작</button>'
+        + '<button class="egm-btn" type="button" data-act="start" data-no="' + c.no + '"' + (why ? ' disabled' : '') + '>' + (WCX() ? '카드 시작' : '미션 시작') + '</button>'
         + (why ? '<div class="egm-why">' + why + '</div>' : '')
         + (c.gate && c.gate.link ? '<button class="egm-btn line" type="button" data-act="link" data-href="' + esc(c.gate.link) + '">' + esc(c.gate.link_label || '가기') + '</button>' : '');
     } else if (c.state === 'open'){
@@ -517,18 +559,30 @@
       const day = !!(c.art_d);
       front = '<div class="egm-face front' + (day ? ' day' : '') + '" data-act="peek" data-no="' + c.no + '" title="누르면 그림만 보기 · 다시 누르면 소감">' + artDiv(c, 'd') + '<div class="egm-shade"></div>'
         + '<span class="egm-no">' + pad(c.no) + '</span><span class="egm-ttl">' + esc(c.title) + '</span><span class="egm-knd">' + esc(c.kind || '') + '</span>'
-        + '<div class="egm-paper"><span class="egm-mine">' + esc(c.essay || '') + '</span><span class="egm-cday">' + esc(c.cleared_text || '') + ' 클리어</span>'
+        + '<div class="egm-paper"><span class="egm-mine">' + esc(c.essay || '') + '</span><span class="egm-cday">' + esc(c.cleared_text || '') + (WCX() ? ' 마침' : ' 클리어') + '</span>'
         + '<div class="egm-brow"><button class="egm-btn line" type="button" data-act="essay" data-no="' + c.no + '">내 소감</button>'
-        + '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">대원들의 소감' + (c.voices_n ? ' ' + c.voices_n : '') + (c.new_talk ? '<i class="egm-dot" title="내 소감에 새 한마디"></i>' : '') + '</button></div>'
-        + (c.no === RETURN_NO ? '<button class="egm-btn" type="button" data-act="gift">귀환 선물 고르기</button>' : '') + '</div></div>';
+        + '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">' + VO() + (c.voices_n ? ' ' + c.voices_n : '') + (c.new_talk ? '<i class="egm-dot" title="내 소감에 새 한마디"></i>' : '') + '</button></div>'
+        + (c.no === RETURN_NO && !WCX() ? '<button class="egm-btn" type="button" data-act="gift">귀환 선물 고르기</button>' : '') + '</div></div>';
     } else if (B.leader && c.voices_n){
       /* ⭐ 1119 소로 — 팀장은 마치지 않은 카드라도 대원들의 소감을 읽고 한마디를 남긴다 */
-      back = back.replace(/<\/div>$/, '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">대원들의 소감 ' + c.voices_n + '</button></div>');
+      back = back.replace(/<\/div>$/, '<button class="egm-btn line" type="button" data-act="voices" data-no="' + c.no + '">' + VO() + ' ' + c.voices_n + '</button></div>');
     }
     return '<div class="egm-card' + (c.state === 'cleared' ? ' flipped rest' : '') + (c.state === 'open' || c.state === 'reached' ? ' open' : '') + '" id="egm-card-' + c.no + '">' + back + front + '</div>';
   }
   function paintBoard(){
-    $('egm-who').innerHTML = '탐험대원 No.' + String(B.crew.no).padStart(3, '0') + ' · ' + esc(B.crew.voyage_name)
+    /* 1218 — 판의 말씨를 과정에 맞춘다(대원은 그대로) */
+    $('egm-eyebrow').textContent = WCX() ? 'EG웰컴센터' : 'EG탐험대';
+    $('egm-btitle').textContent = WCX() ? '기초과정 카드' : '미션 카드';
+    $('egm-v-title').textContent = WCX() ? '함께 걷는 분들의 소감' : '대원들의 소감';
+    if (GUIDE_FOR !== COURSE){
+      const open = $('egm-guide') && $('egm-guide').open;
+      $('egm-guidebox').innerHTML = WCX() ? GUIDE_WC : GUIDE;
+      if (open) $('egm-guide').open = true;
+      GUIDE_FOR = COURSE;
+    }
+    const mx = B.cards.length ? Math.max.apply(null, B.cards.map(x => x.batch || 1)) : 1;
+    $('egm-who').innerHTML = (B.crew ? '탐험대원 No.' + String(B.crew.no).padStart(3, '0') + ' · ' + esc(B.crew.voyage_name)
+        : (B.graduated ? esc(B.graduated) + ' 수료 · 처음 오신 분의 기초과정' : '처음 오신 분의 기초과정 · 지금 ' + ORD(mx) + ' 묶음'))
       + (B.preview ? '<span class="egm-preview">시험 중 · 이 계정에만 미리 열림</span>' : '');
     $('egm-status').innerHTML = statusHtml();
     const stage = $('egm-stage');
@@ -588,7 +642,8 @@
         const { data } = await C().rpc('eg_mission_start', { p_no: no });
         if (!data || !data.ok){ toast(esc((data && data.msg) || '미션을 시작하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'), null, null, 5000); b.disabled = false; return; }
         await openBoard(); ping();
-        if (!data.reached) toast('미션을 시작했습니다. <b>단서</b>를 읽고 판을 접은 뒤 길을 떠나 보세요.', null, null, 5000);
+        if (!data.reached) toast(WCX() ? '카드를 시작했습니다. <b>단서</b>를 읽고 판을 접은 뒤 길을 떠나 보세요.' + (data.menu ? ' 타륜에 길 하나가 새로 밝혀졌습니다.' : '')
+          : '미션을 시작했습니다. <b>단서</b>를 읽고 판을 접은 뒤 길을 떠나 보세요.', null, null, 5000);
       } finally { BUSY = false; }
     }
   }
@@ -610,12 +665,13 @@
     /* 1203 소로 — 안내의 글자 수도 카드 설정을 따른다(33 귀환은 500자 · 안내에 200이 박혀 있었다) */
     $('egm-m-min').textContent = Number(c.min_chars || 200).toLocaleString('ko-KR');
     $('egm-m-ta').value = c.essay || '';
-    $('egm-m-ok').checked = !!c.voices_ok;
+    $('egm-m-ok').checked = !WCX() && !!c.voices_ok;
+    $('egm-m-oklab').hidden = WCX();   /* 1218 — 홈페이지 인용(대원 번호와 함께)은 대원 몫 */
     $('egm-m-err').hidden = true;
     const cleared = c.state === 'cleared';
     $('egm-m-save').textContent = cleared ? '고쳐 저장' : '저장';
     $('egm-m-after').textContent = cleared ? '고쳐 써도 클리어한 날은 그대로입니다.'
-      : '저장하면 카드가 뒤집히고 황금사과 한 알이 도착합니다. 쓰던 글은 [나중에]를 눌러도 남아 있습니다.';
+      : '저장하면 카드가 뒤집히고 황금사과 ' + (WCX() && c.no === 1 ? '10알이 첫 카드 축하 선물로' : '한 알이') + ' 도착합니다. 쓰던 글은 [나중에]를 눌러도 남아 있습니다.';
     hint();
     $('egm-mveil').classList.add('on'); $('egm-essay').classList.add('on');
     setTimeout(() => $('egm-m-ta').focus(), 60);
@@ -629,7 +685,7 @@
   function closeModal(){ $('egm-mveil').classList.remove('on'); $('egm-essay').classList.remove('on'); $('egm-voices').classList.remove('on'); }
   async function saveEssay(final){
     if (!CUR) return;
-    const text = $('egm-m-ta').value, ok = $('egm-m-ok').checked;
+    const text = $('egm-m-ta').value, ok = !WCX() && $('egm-m-ok').checked;
     if (!final){
       if (CUR.state !== 'cleared' && text.trim()) { try{ await C().rpc('eg_mission_save', { p_no: CUR.no, p_essay: text, p_voices: ok, p_final: false }); }catch(e){} }
       closeModal(); return;
@@ -645,9 +701,15 @@
       const el = $('egm-card-' + no);
       if (el){ el.classList.remove('flipped'); void el.offsetWidth; requestAnimationFrame(() => { el.classList.add('flipped'); settle(2300); }); }
       const done = B.done_today || 0, max = B.daily_max || 2;
-      const apple = () => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000);
+      const nA = Number(data.apples) || 1;
+      const apple = WCX()
+        ? () => toast('🍎 <b>황금사과 ' + (nA === 1 ? '한 알' : nA + '알') + '</b>이 도착했습니다.' + (nA >= 10 ? ' 첫 카드를 마치신 것을 축하드립니다.' : '')
+            + (done >= max ? ' 오늘은 카드 두 장을 마치셨습니다.' : ' 오늘 한 장을 더 마치실 수 있습니다.'), '확인', null, 6000)
+        : () => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000);
+      /* 1218 — 웰컴센터 33 수료: 축포 화면(대원 귀환) 대신 축하 한 줄 → 사과 알림 */
+      if (WCX() && no === RETURN_NO) setTimeout(() => toast('🎓 <b>웰컴센터 수료를 축하드립니다.</b> 이제 타륜의 모든 메뉴에 불이 켜졌습니다.', '확인', () => setTimeout(apple, 300), 0), 900);
       /* 1206 — 33 귀환은 축포 화면이 먼저, 사과 알림은 화면을 닫은 뒤 */
-      if (no === RETURN_NO) setTimeout(() => openReturn(() => setTimeout(apple, 400)), 900);
+      else if (no === RETURN_NO) setTimeout(() => openReturn(() => setTimeout(apple, 400)), 900);
       else setTimeout(apple, 800);
     } else {
       toast('소감을 고쳐 저장했습니다.', null, null, 3000);
@@ -816,7 +878,7 @@
     if (!data || !data.ok){ $('egm-v-list').innerHTML = '<div class="egm-vnone">' + esc((data && data.msg) || '잠시 문이 열리지 않았습니다.') + '</div>'; return; }
     const list = data.list || [];
     const others = list.filter(v => !v.mine).length;
-    $('egm-v-list').innerHTML = (others ? '' : '<div class="egm-vnone">아직 이 카드를 마친 다른 대원이 없습니다. 당신이 이 카드의 첫 발자국입니다.</div>')
+    $('egm-v-list').innerHTML = (others ? '' : '<div class="egm-vnone">아직 이 카드를 마친 다른 ' + (WCX() ? '분이' : '대원이') + ' 없습니다. 당신이 이 카드의 첫 발자국입니다.</div>')
       + list.map(v => '<div class="egm-vitem' + (v.mine ? ' me' : '') + '"><div class="egm-vwho"><b>' + esc(v.nickname) + '</b>'
         + (v.crew_no ? ' · No.' + String(v.crew_no).padStart(3, '0') : '') + (v.mine ? ' · 내 소감' : '') + '</div><div class="egm-vbody">' + esc(v.essay) + '</div>'
         + (v.run_id ? talkHtml(v) : '') + '</div>').join('');
@@ -874,7 +936,7 @@
     const d = await refresh();
     if (!d || !d.ok) return;
     if (opt.arrival && d.batch && !d.wait_text && Number(store.get('egm_seen_batch') || 0) < d.batch){
-      setTimeout(() => toast('<b>미션 카드 ' + (NUM[d.batch_n] || d.batch_n) + ' 장</b>이 배낭에 들어왔습니다.', '펼쳐 보기', openBoard, 9000), 1800);
+      setTimeout(() => toast('<b>' + (d.course === '웰컴센터' ? '웰컴센터 카드 ' : '미션 카드 ') + (NUM[d.batch_n] || d.batch_n) + ' 장</b>이 배낭에 들어왔습니다.', '펼쳐 보기', openBoard, 9000), 1800);
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   }

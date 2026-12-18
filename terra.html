@@ -2267,6 +2267,13 @@ window.EGQ = (function(){
       <div class="dock-main"><span>EG가이드북</span></div>
       <div class="dock-sub">교양 우주에서 길 잃지 않는 법</div>
     </div>
+    <!-- ⭐ 1218 소로 · 파이스 — 망원경. 웰컴센터를 걷는 분의 타륜에는 시작한 카드의 방만 불이 켜져 있다.
+         꾹 누르는 동안(그리고 손을 뗀 뒤 잠시) 아직 불이 안 켜진 방까지 흐리게 비친다 — 엿보기.
+         대원 · 수료자 · 운영자처럼 불이 다 켜진 분에게는 서지 않는다. 배선은 아래 「타륜 불 켜기」 한 곳. -->
+    <div class="dock-card nogo orn" id="dockScope" role="button" tabindex="0" hidden>
+      <div class="dock-main"><span>망원경</span></div>
+      <div class="dock-sub">꾹 누르면 이 우주 전체가 보입니다</div>
+    </div>
   </div>
   <div id="dockUni"></div>
   <div id="dockNav">
@@ -9247,6 +9254,7 @@ function renderDock(items){
       const el = document.createElement("div");
       el.className = "dock-card" + (it.cls ? " " + it.cls : "") + (it.waiting ? " waiting" : "");
       if (it.elId) el.id = it.elId;                /* toggleOrgList가 이름으로 찾는 카드 */
+      el.dataset.dock = it.id;                     /* 1218 — 타륜 불 켜기(웰컴센터)가 이 이름으로 찾는다 */
       el.innerHTML = it.html;
       /* 0802 — 곡 제목·홀 이름은 DB 문자열이다. innerHTML로 이으면 <>가 섞였을 때
          마크업이 깨진다. 활자는 반드시 textContent로 넣는다. */
@@ -9266,6 +9274,7 @@ function renderDock(items){
       }
     }
   }
+  try{ if (window.egLightsApply) window.egLightsApply(); }catch(e){}   /* 1218 — 다시 그려도 불은 그대로 */
 }
 
 /* ── 타륜 밑그림 — 핀·타일보다 먼저 그린다 (0728 입구 공사) ──
@@ -10212,7 +10221,7 @@ window.closeTourLists = closeTourLists;
 })();
 </script>
 <!-- ⭐ 1111 — EG탐험대 미션 카드(카드판 · 진행 중 표 · 소감 창). 배선은 전부 mission.js -->
-<script src="mission.js?v=1209a"></script>
+<script src="mission.js?v=1218a"></script>
 <script>
 /* ⭐ 1203 소로 — 교양 자화상 NEW. 받은 한마디에 안 본 것이 있으면 타륜 「교양 자화상」 줄에 NEW 하나.
      자화상 › 나의 글모음 › 「받은 한마디」를 열면 persona.html 이 eg_recv_seen 으로 지운다. */
@@ -10247,6 +10256,113 @@ window.closeTourLists = closeTourLists;
   card.addEventListener('click', go);
   card.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
   egMission.init({ arrival:true });
+})();
+</script>
+<script>
+/* ══ 1218 웰컴센터 — 타륜 불 켜기 ══════════════════════════════════════════
+   ⭐ 소로 1215 — 「카드를 시작하는 순간 그 타륜 메뉴에 불이 켜지고, 다시 꺼지지 않는다」.
+   ⭐ 판단은 서버 한 곳(eg_my_lights): 대원 · 운영자 · 수료자 · 웰컴센터 밖의 분 → 전부 켬.
+     웰컴센터를 걷는 분 → 시작한 카드의 menu 만. 화면은 그 목록대로 나머지를 접어 둔다.
+   ⭐ 늘 켜진 것: 배낭(PERA) 줄 전부 · EG분더카머(내 방) · 전체 화면 · 살롱지기.
+   ⚠ 실패하거나 늦으면 전부 켠 채로 둔다(fail-open) — 불 때문에 길이 막히는 일은 없어야 한다.
+   ⚠ 이 손은 숨기기만 한다. 방 문 자체는 잠그지 않는다(망원경으로 비친 방은 눌러 들어가도 된다). */
+(function(){
+  const st = document.createElement('style');
+  st.textContent = `
+    #egDock .egl-off{ display:none !important; }
+    #egDock .egl-dim{ opacity:.36; filter:grayscale(.7); }
+    #egDock .egl-new{ background-image:linear-gradient(100deg, transparent 20%, rgba(226,182,84,.55) 50%, transparent 80%) !important;
+      background-size:55% 100% !important; background-repeat:no-repeat !important; animation:eglSweep 1.5s ease-out 2; }
+    @keyframes eglSweep{ from{ background-position:-120% 0; } to{ background-position:220% 0; } }
+    #dockScope.on{ background:rgba(158,127,58,.16); }
+    #dockScope{ user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }`;
+  document.head.appendChild(st);
+
+  let L = null, PEEK = false, peekT = null, holdT = null;
+  const TOUR_KIDS = ['heritage', 'tourmusic', 'tourread'];
+  const seen = () => { try{ return JSON.parse(localStorage.getItem('egl_seen') || '[]'); }catch(e){ return []; } };
+
+  function allLit(){ return !L || L.all || (Array.isArray(L.ids) && L.ids.indexOf('all') >= 0); }
+  function mark(el, lit){
+    if (!el) return;
+    el.classList.toggle('egl-off', !lit && !PEEK);
+    el.classList.toggle('egl-dim', !lit && PEEK);
+  }
+  function apply(){
+    const dock = document.getElementById('egDock'); if (!dock) return;
+    const scope = document.getElementById('dockScope');
+    if (allLit()){
+      dock.querySelectorAll('.egl-off, .egl-dim').forEach(el => el.classList.remove('egl-off', 'egl-dim'));
+      if (scope) scope.hidden = true;
+      return;
+    }
+    if (scope) scope.hidden = false;
+    const ids = new Set(L.ids || []);
+    ids.add('wunder');
+    if (TOUR_KIDS.some(k => ids.has(k))) ids.add('tour');
+    const lit = new Set();
+    /* 우주 목록 — 구획 머리는 제 구획에 켜진 줄이 하나라도 있을 때만 */
+    const uni = document.getElementById('dockUni');
+    if (uni){
+      let head = null, headLit = false, prevLit = true;
+      const closeHead = () => { if (head) mark(head, headLit); };
+      for (const el of Array.from(uni.children)){
+        if (el.classList.contains('dock-sec')){ closeHead(); head = el; headLit = false; continue; }
+        if (el.classList.contains('sub-list')){ mark(el, prevLit); continue; }
+        const id = el.dataset.dock;
+        const on = !id || ids.has(id);
+        if (on && id) lit.add(id);
+        mark(el, on); prevLit = on; if (on) headLit = true;
+      }
+      closeHead();
+    }
+    /* 떠나기 · 보기 */
+    const navOn = { navCity: ids.has('navCity'), navStar: ids.has('navStar'),
+                    navSpots: ids.has('view'), navMaisons: ids.has('view'), navFull: true };
+    Object.keys(navOn).forEach(k => { mark(document.getElementById(k), navOn[k]); if (navOn[k]) lit.add(k); });
+    const go = document.getElementById('navCity'); const goGrp = go && go.closest('.nav-group');
+    if (goGrp) mark(goGrp, navOn.navCity || navOn.navStar);
+    /* 새로 켜진 불은 한 번만 금빛으로 훑는다 */
+    const before = seen(), fresh = Array.from(lit).filter(k => before.indexOf(k) < 0);
+    if (fresh.length){
+      if (before.length) fresh.forEach(k => {
+        const el = (uni && uni.querySelector('[data-dock="' + k + '"]')) || document.getElementById(k);
+        if (el){ el.classList.remove('egl-new'); void el.offsetWidth; el.classList.add('egl-new'); setTimeout(() => el.classList.remove('egl-new'), 3400); }
+      });
+      try{ localStorage.setItem('egl_seen', JSON.stringify(before.concat(fresh))); }catch(e){}
+    }
+  }
+  window.egLightsApply = apply;
+
+  async function load(){
+    try{
+      if (typeof supa === 'undefined' || !supa) return;
+      const { data:{ session } } = await supa.auth.getSession();
+      if (!session){ L = null; apply(); return; }
+      const { data, error } = await supa.rpc('eg_my_lights');
+      L = (error || !data) ? null : data;
+    }catch(e){ L = null; }
+    apply();
+  }
+  window.egLightsLoad = load;
+  window.addEventListener('egm:now', () => load());
+
+  /* 망원경 — 꾹 누르는 동안 + 손을 뗀 뒤 5초 */
+  function peek(on){
+    clearTimeout(peekT);
+    PEEK = on;
+    const sc = document.getElementById('dockScope'); if (sc) sc.classList.toggle('on', on);
+    apply();
+  }
+  function release(){ clearTimeout(holdT); if (PEEK){ clearTimeout(peekT); peekT = setTimeout(() => peek(false), 5000); } }
+  const sc = document.getElementById('dockScope');
+  if (sc){
+    sc.addEventListener('pointerdown', () => { clearTimeout(holdT); holdT = setTimeout(() => peek(true), 280); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => sc.addEventListener(t, release));
+    sc.addEventListener('contextmenu', e => e.preventDefault());
+    sc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); peek(true); release(); } });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
 })();
 </script>
 <script>
