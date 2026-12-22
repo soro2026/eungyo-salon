@@ -245,7 +245,7 @@
 
   const GUIDE = `
     <details class="egm-guide" id="egm-guide">
-      <summary><span class="egm-ghead">미션은 이렇게 합니다 <em>하루에 최대 두 곳까지 탐험할 수 있습니다</em></span><span class="egm-gfold"></span></summary>
+      <summary><span class="egm-ghead">미션은 이렇게 합니다 <em>하루에 몇 곳이든 탐험할 수 있습니다</em></span><span class="egm-gfold"></span></summary>
       <div class="egm-gbody">
         <ol class="egm-steps">
           <li><b>카드 고르기</b>열린 카드 가운데 마음이 가는 한 장을 골라 [미션 시작]을 누릅니다. 번호 순서는 상관없습니다.</li>
@@ -255,7 +255,7 @@
           <li><b>카드가 뒤집힘</b>저장하면 카드가 뒤집히고 황금사과 한 알이 도착합니다. 같은 카드를 먼저 마친 대원들의 소감도 이때 열립니다.</li>
         </ol>
         <ul class="egm-facts">
-          <li class="key">하루 최대 두 곳(두 장)</li>
+          <li class="key">하루에 몇 곳이든, 제한 없이</li>
           <li>한 번에 한 장씩 — 진행 중인 카드를 소감까지 마치면 다음 카드를 고를 수 있습니다</li>
           <li>못 마친 카드는 <b>다음 날에도 그대로</b> 열려 있습니다</li>
           <li>미션 하나를 마칠 때마다 <b>황금사과 1알</b></li>
@@ -438,6 +438,7 @@
     let s;
     if (d.wait_text) s = d.wait_text + ' 출항하는 날 첫 카드가 열립니다';
     else if (o) s = (o.reached ? '닿았습니다 · 소감 쓰기 · ' : '진행 중 · ') + pad(o.no) + ' ' + o.title;
+    else if (d.no_limit) s = d.next ? nextShort(d.next) : '카드판 펼치기';   /* 1222 소로 — 하루 제한 없음 */
     else if ((d.done_today || 0) >= (d.daily_max || 2)) s = '오늘 두 곳 탐험' + (d.next ? ' · ' + nextShort(d.next) : '');
     else s = '하루 최대 두 곳' + (d.next ? ' · ' + nextShort(d.next) : '');
     sub.textContent = s;
@@ -472,13 +473,17 @@
 
   function statusHtml(){
     const done = B.done_today || 0, max = B.daily_max || 2;
-    const dots = '<span class="egm-today" title="오늘 마친 미션">' + Array.from({ length:max }, (_, i) => '<i' + (i < done ? ' class="done"' : '') + '></i>').join('') + '</span>';
+    const free = !!B.no_limit;   /* 1222 소로 — 하루 제한 없음: 빈 점을 그리지 않고 마친 만큼만 */
+    const dots = free && !done ? '' : '<span class="egm-today" title="오늘 마친 미션">' + Array.from({ length: free ? done : max }, (_, i) => '<i' + (i < done ? ' class="done"' : '') + '></i>').join('') + '</span>';
     let t;
     const o = B.cards.find(x => x.state === 'open' || x.state === 'reached');
     if (B.wait_text) t = '<b>' + esc(B.wait_text) + '</b> 출항하는 날 첫 미션 카드가 열립니다. 그때까지는 짐을 풀며 EG유니버스를 둘러보세요.';
     else if (o) t = o.state === 'reached'
       ? '<b>' + pad(o.no) + ' ' + esc(o.title) + '</b>에 닿았습니다. 카드의 [소감 쓰기]로 소감을 남기시면 카드가 뒤집힙니다.'
       : '<b>' + pad(o.no) + ' ' + esc(o.title) + '</b>을 찾아가는 중입니다. 판을 접고 단서를 따라가 보세요.';
+    else if (free && !B.cards.some(x => x.state === 'fog')) t = '지금 열린 카드를 <b>모두 마치셨습니다.</b>';
+    else if (free) t = done ? '오늘 <b>' + done + '곳</b>을 탐험하셨습니다. 이어서 다음 카드를 고르셔도 좋습니다.'
+      : '마음이 가는 카드를 골라 [미션 시작]을 누르세요. <b>하루에 몇 곳이든</b> 탐험하실 수 있습니다.';
     else if (done >= max) t = '<b>오늘은 두 곳을 탐험하셨습니다.</b> 내일 다시 새 카드를 고르실 수 있습니다.';
     else if (done === 1) t = '오늘 <b>한 곳을 더</b> 탐험하실 수 있습니다.';
     else t = '오늘 <b>두 곳까지</b> 탐험하실 수 있습니다. 마음이 가는 카드를 골라 [미션 시작]을 누르세요.';
@@ -645,7 +650,7 @@
       const el = $('egm-card-' + no);
       if (el){ el.classList.remove('flipped'); void el.offsetWidth; requestAnimationFrame(() => { el.classList.add('flipped'); settle(2300); }); }
       const done = B.done_today || 0, max = B.daily_max || 2;
-      const apple = () => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000);
+      const apple = () => toast('🍎 <b>황금사과 한 알</b>이 도착했습니다.' + (B.no_limit ? '' : done >= max ? ' 오늘은 두 곳을 탐험하셨습니다.' : ' 오늘 한 곳을 더 탐험하실 수 있습니다.'), '확인', null, 6000);
       /* 1206 — 33 귀환은 축포 화면이 먼저, 사과 알림은 화면을 닫은 뒤 */
       if (no === RETURN_NO) setTimeout(() => openReturn(() => setTimeout(apple, 400)), 900);
       else setTimeout(apple, 800);
