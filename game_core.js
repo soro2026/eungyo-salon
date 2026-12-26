@@ -469,7 +469,11 @@ async function loadQuestions() {
 }
 
 
-const TS=75, CIRC=132, JSEC=5, AI_AVG=0.31;
+/* ⭐ 1226 소로 「좀 강력하게」 — 상대 출루율 0.31 → 0.50.
+     0.31 이면 상대가 81% 는 0점(평균 0.3점)이라 손님이 거의 늘 이겼다.
+     0.50 이면 평균 1.4점 — 타구장 점수(randBotScore 약 1.5)와 같은 세기이고,
+     출루율 5할 손님의 승률이 딱 반이 된다(백서 「승률을 반쯤으로」). */
+const TS=75, CIRC=132, JSEC=5, AI_AVG=0.50;
 // ⏩ 수비(봇 공격) 자동 진행 — "결과 바로 보기" 시 ON, 3아웃 도달 시 OFF
 let AUTO_DEF=false; const AUTO_MS=280;
 const PITCHER=`<svg class="icon" viewBox="0 0 34 34"><circle cx="17" cy="9" r="5" fill="rgba(248,244,238,0.7)"/><rect x="12" y="14" width="10" height="10" rx="3" fill="rgba(248,244,238,0.7)"/><line x1="22" y1="16" x2="30" y2="10" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="24" x2="11" y2="32" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="24" x2="23" y2="32" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/></svg>`;
@@ -3592,4 +3596,4 @@ function nextQ(){
 
 // initGame은 initAuth() 안에서 호출됨
 
-console.log('[EG] game_core v1203a · 완주 도장 — 승패는 점수로(주사위 경기 LOSE 고침)');
+console.log('[EG] game_core v1226a · 상대 출루율 0.50 — 상대가 점수를 낸다');
