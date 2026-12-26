@@ -4670,8 +4670,9 @@ const EG_LEAGUES = {
 
 // ── 지금 리그에서 올린 승수 (1226 소로) — 승급 판정 · 홈 카드 · 진행 바가 모두 여기서 읽는다 ──
 //    창은 active 시즌의 개막일부터. 승급하면 새 시즌이 서므로 저절로 0승이 된다.
-//    ⚠ 루키는 첫 리그라 창을 자르지 않는다 — 시범경기 승도 지금까지처럼 함께 센다.
+//    ⚠ 시범경기 승은 세지 않는다 (1226 소로). 그 전에 치른 시범경기 승은 이미 드린 것이라 그대로 센다.
 //    ⚠ 못 읽으면 null — 0승으로 속이거나 승급시키지 않는다.
+const EG_PRESEASON_UNCOUNTED_FROM = '2026-12-26';
 async function egLeagueWins(uid) {
   const { data: sn, error: e1 } = await supa.from('seasons')
     .select('id, league, start_date').eq('user_id', uid).eq('status', 'active')
@@ -4679,12 +4680,13 @@ async function egLeagueWins(uid) {
   if (e1) { console.warn('[리그 승수] 시즌 못 읽음:', e1.message); return null; }
   const cur = sn && sn[0];
   const league = (cur && cur.league) || 'ROOKIE';
-  let q = supa.from('matches').select('match_date, home_team, home_score, away_score')
+  let q = supa.from('matches').select('match_date, week_num, home_team, home_score, away_score')
     .eq('user_id', uid).eq('is_my_game', true).eq('status', 'completed');
   if (league !== 'ROOKIE') q = q.gte('match_date', cur.start_date);
   const { data: rows, error: e2 } = await q.order('match_date', { ascending: true });
   if (e2) { console.warn('[리그 승수] 경기 못 읽음:', e2.message); return null; }
-  const winDates = (rows || []).filter(m => (m.home_team === 'soro')
+  const counted = (rows || []).filter(m => m.week_num !== 0 || m.match_date < EG_PRESEASON_UNCOUNTED_FROM);
+  const winDates = counted.filter(m => (m.home_team === 'soro')
     ? m.home_score > m.away_score : m.away_score > m.home_score).map(m => m.match_date);
   return { league, seasonId: cur ? cur.id : null, wins: winDates.length, winDates };
 }

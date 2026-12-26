@@ -35,10 +35,10 @@
 
 // ── 문제 DB: JSON에서 동적 로드 ──
 let QS = [];
-// 🔧🔧 임시 검증 플래그 (2026-06-16) — 시범경기(week0)도 통산 스탯에 반영해 스탯바를 눈으로 검증하기 위함.
-//   ⚠️ 검증이 끝나면 반드시 false 로 되돌리고 DB(category_stats/season_stats/matches 등) 리셋할 것.
-//   정책 원칙: 시범경기는 통산 미반영. 이 플래그는 오직 1회성 검증용.
-let TEST_PRESEASON_STATS = true;
+// 시범경기(week 0)는 시즌·통산·분야별 기록에 넣지 않는다 (1226 소로 「그렇게 하십시다」 · 백서 그대로).
+//   0616 검증 때 켜 둔 채 남아 있던 스위치를 껐다. 그 전에 치른 시범경기 기록은 그대로 둔다.
+//   ⚠ 승급 승수도 같은 날부터 시범경기를 뺀다 — stadium_v2.html egLeagueWins 와 함께 고칠 것.
+let TEST_PRESEASON_STATS = false;
 let PLAYER_NICK = 'SORO';   // 게임 멘트·투구준비에 띄울 플레이어 닉네임(팀명 SORO와 별개). startGame에서 users.nickname 로드, 폴백 'SORO'.
 let QS_ALL = [];        // tier 한정 전 원본 풀(백업). prep에서 QS = QS_ALL.filter(tier)로 게임마다 재구성.
 let QS_LOADED = false;
@@ -2618,12 +2618,15 @@ async function awardGoldenApple(amount = 1, reason = '경기 완주') {
     const careerData = await careerRes.json();
     const curApples = careerData?.[0]?.golden_apples || 0;
 
+    // 시범경기는 통산 줄을 만들지 않으므로(1226), 첫 사과 때 줄이 없으면 여기서 세운다
+    const hasCareer = Array.isArray(careerData) && careerData.length > 0;
     await fetch(
-      `${SUPA_URL}/rest/v1/career_stats?uid=eq.${currentUser.id}`,
+      `${SUPA_URL}/rest/v1/career_stats${hasCareer ? `?uid=eq.${currentUser.id}` : ''}`,
       {
-        method: 'PATCH',
+        method: hasCareer ? 'PATCH' : 'POST',
         headers: { ...baseHeaders, 'Prefer': 'return=minimal' },
         body: JSON.stringify({
+          ...(hasCareer ? {} : { uid: currentUser.id }),
           golden_apples: curApples + amount,
           updated_at: new Date().toISOString()
         })
@@ -3596,4 +3599,4 @@ function nextQ(){
 
 // initGame은 initAuth() 안에서 호출됨
 
-console.log('[EG] game_core v1226a · 상대 출루율 0.50 — 상대가 점수를 낸다');
+console.log('[EG] game_core v1226b · 상대 출루율 0.50 — 상대가 점수를 낸다');
