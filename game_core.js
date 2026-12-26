@@ -473,7 +473,42 @@ async function loadQuestions() {
      0.31 이면 상대가 81% 는 0점(평균 0.3점)이라 손님이 거의 늘 이겼다.
      0.50 이면 평균 1.4점 — 타구장 점수(randBotScore 약 1.5)와 같은 세기이고,
      출루율 5할 손님의 승률이 딱 반이 된다(백서 「승률을 반쯤으로」). */
-const TS=75, CIRC=132, JSEC=5, AI_AVG=0.50;
+const TS=75, CIRC=132, JSEC=5;
+
+/* 🌶 매운맛 차림표 (1226 소로 「굿입니다. 콜」) — 손님의 승률에 따라 상대 셋의 출루율을 고른다.
+     정규시즌 최근 20경기 승률로 보고, 다섯 경기가 쌓이기 전(시범경기 포함)에는 모두 「살짝 맵게」.
+     결석패(forfeit)는 실력이 아니므로 세지 않는다. 못 읽어도 「살짝 맵게」.
+     손님 출루율 5할이면 승률이 차례로 61 · 50 · 44 · 38% (모의 경기 셈). */
+const AI_SPICE = [
+  { from: 0.60, avg: 0.60, label: '아주 맵게' },
+  { from: 0.55, avg: 0.55, label: '조금 맵게' },
+  { from: 0.50, avg: 0.50, label: '살짝 맵게' },
+  { from: 0,    avg: 0.40, label: '싱겁게' },
+];
+const AI_SPICE_BASE = AI_SPICE[2], AI_SPICE_GAMES = 20, AI_SPICE_MIN_GAMES = 5;
+let AI_AVG = AI_SPICE_BASE.avg;
+
+function aiSpiceFor(games) {
+  if (!Array.isArray(games) || games.length < AI_SPICE_MIN_GAMES) return AI_SPICE_BASE;
+  const wins = games.filter(m => m.home_team === 'soro'
+    ? m.home_score > m.away_score : m.away_score > m.home_score).length;
+  const rate = wins / games.length;
+  return AI_SPICE.find(s => rate >= s.from);
+}
+async function setAiSpice() {
+  let spice = AI_SPICE_BASE;
+  try {
+    if (currentUser) {
+      const token = (await supa.auth.getSession()).data.session?.access_token;
+      const res = await fetch(
+        `${SUPA_URL}/rest/v1/matches?user_id=eq.${currentUser.id}&is_my_game=eq.true&status=eq.completed&week_num=gt.0&forfeit=not.is.true&select=home_team,home_score,away_score&order=match_date.desc&limit=${AI_SPICE_GAMES}`,
+        { headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${token}` } }
+      );
+      if (res.ok) spice = aiSpiceFor(await res.json());
+    }
+  } catch (e) { console.warn('[매운맛] 승률 못 읽음 — 살짝 맵게:', e?.message || e); }
+  AI_AVG = spice.avg;
+}
 // ⏩ 수비(봇 공격) 자동 진행 — "결과 바로 보기" 시 ON, 3아웃 도달 시 OFF
 let AUTO_DEF=false; const AUTO_MS=280;
 const PITCHER=`<svg class="icon" viewBox="0 0 34 34"><circle cx="17" cy="9" r="5" fill="rgba(248,244,238,0.7)"/><rect x="12" y="14" width="10" height="10" rx="3" fill="rgba(248,244,238,0.7)"/><line x1="22" y1="16" x2="30" y2="10" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="24" x2="11" y2="32" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="24" x2="23" y2="32" stroke="rgba(248,244,238,0.7)" stroke-width="2.5" stroke-linecap="round"/></svg>`;
@@ -3127,6 +3162,7 @@ async function startGame(){
       if (_nd?.[0]?.nickname) PLAYER_NICK = _nd[0].nickname;
     }
   } catch(e) { /* 폴백 'SORO' 유지 */ }
+  await setAiSpice();   // 🌶 상대 세기 — 손님의 최근 승률에 맞춤
   if(!QS_LOADED || QS.length === 0){
     // 0719 자가 치유: 첫 로딩이 딸꾹질하면 빈 풀이 박제되던 고질 수술 —
     // 이 자리에서 다시 불러오고, 성공하면 그대로 경기 진행.
@@ -3599,4 +3635,4 @@ function nextQ(){
 
 // initGame은 initAuth() 안에서 호출됨
 
-console.log('[EG] game_core v1226b · 상대 출루율 0.50 — 상대가 점수를 낸다');
+console.log('[EG] game_core v1226c · 상대 출루율 0.50 — 상대가 점수를 낸다');
