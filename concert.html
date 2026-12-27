@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- EG 하늘 한 벌 (0729) — 시각 구간은 여기 하나에서만 정한다 -->
 <script src="eg_sky.js?v=0806e"></script>
+<script src="eg_season.js?v=1227a"></script>   <!-- 1227 — 기간 한정 특별 편성 -->
 <style>
 /* ============================================================
  *  concert.html v1.0 — 0731 · 르 그랑 투르 · EG음악관
@@ -442,6 +443,15 @@ function todaysSong(songs, hallNo, hallCount){
   return songs[ ((kstDay() + offset) % N + N) % N ];
 }
 
+/* 1227 — 특별 편성 기간이면 그 곡(eg_season.js). 기간 밖이거나 못 읽으면 null → 평소 곡 */
+async function seasonSong(hallNo){
+  const id = window.EGSeason && EGSeason.idAt(hallNo, kstDay());
+  if(!id) return null;
+  const { data } = await supa.from('heritage_items')
+    .select('id,name,artist,period,video_id,start_seconds,img,liner_note').eq('id', id).maybeSingle();
+  return data || null;
+}
+
 /* ── 0805. 입국이 먼저다 (결정문 7호) ──
    ⚠ 미술관에서 터진 사고의 형제 병이다. 오늘의 홀에 처음 들어간 손님이 체류부터 받으면
      daily_per_area를 써버리고, 다른 홀로 건너가니 입국이 새어 나온다. 하루 두 장이 되어
@@ -511,7 +521,7 @@ async function boot(){
     .select('id,name,artist,period,video_id,start_seconds,img,liner_note')
     .eq('category','record').eq('status','active').order('id');
   if(se || !songs || !songs.length) return fail('오늘 걸린 곡을 찾지 못했습니다.<br>잠시 뒤 다시 들러 주세요.');
-  SONG = todaysSong(songs, hallNo, H);
+  SONG = await seasonSong(hallNo) || todaysSong(songs, hallNo, H);
 
   /* 정문 */
   const t=phase();
