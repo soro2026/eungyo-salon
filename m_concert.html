@@ -159,6 +159,7 @@ button{ font-family:inherit; color:inherit; }
 <div id="toast"></div>
 
 <script src="stamp_press.js?v=0820a"></script>
+<script src="eg_season.js?v=1227a"></script>
 <script>
 (function(){
   "use strict";
@@ -174,7 +175,7 @@ button{ font-family:inherit; color:inherit; }
 
   var view = document.getElementById("view");
   var toMenu = document.getElementById("toMenu"), toList = document.getElementById("toList");
-  var HALLS = [], SONGS = [], uid = null, nick = "", RECS = [], busy = false;
+  var HALLS = [], SONGS = [], SEASON = [], uid = null, nick = "", RECS = [], busy = false;
   var CUR = null;                  /* { hall, song } 지금 보는 곡 */
   var PRICE = {}, VOICE = {}, AUDIO = null, AUDIO_REF = null, VOICE_DONE = null;
   var YT_ON = false, YT_PLAYING = false, YT_SLEPT = false, FADING = false;
@@ -192,6 +193,7 @@ button{ font-family:inherit; color:inherit; }
   function kstDay(){ return Math.floor((Date.now() + 9*3600*1000) / 86400000); }
   function hallNo(h){ var v = meta(h, "hall_no"); return v === "" ? 0 : +v; }
   function todaysSong(h){
+    var sp = window.EGSeason && EGSeason.pick(hallNo(h), kstDay(), SEASON); if (sp) return sp;   /* 1227 — 특별 편성 */
     var N = SONGS.length, H = Math.max(HALLS.length, 1); if (!N) return null;
     var off = Math.floor(hallNo(h) * N / H);
     return SONGS[((kstDay() + off) % N + N) % N];
@@ -200,13 +202,16 @@ button{ font-family:inherit; color:inherit; }
 
   /* ── 받기 ─────────────────────────────────────────────── */
   async function loadAll(){
+    var spIds = window.EGSeason ? EGSeason.idsWithin(kstDay(), 2) : [];   /* 자정을 넘겨도 이어지게 내일 것까지 */
     var r = await Promise.all([
       supa.from("terra_pins").select("code,name,city,active,meta").eq("kind","concert").order("sort"),
       /* ⚠ id 오름차순 고정 — 순서가 흔들리면 전 홀이 어긋난다(concert.html과 같은 줄) */
       supa.from("heritage_items").select("id,name,artist,period,video_id,start_seconds,liner_note")
         .eq("category","record").eq("status","active").order("id"),
-      supa.auth.getUser()
+      supa.auth.getUser(),
+      spIds.length ? supa.from("heritage_items").select("id,name,artist,period,video_id,start_seconds,liner_note").in("id", spIds) : { data:[] }
     ]);
+    SEASON = r[3].data || [];
     HALLS = r[0].data || []; SONGS = r[1].data || [];   /* ⚠ 홀은 active 로 거르지 않는다 — 당번 셈이 타륜과 어긋난다 */
     var u = r[2] && r[2].data && r[2].data.user;
     if (u){
