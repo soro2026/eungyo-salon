@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>라이프러리 공정판</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  라이프러리 · 공정판 v1 (12/28)
+  책 공정(신청서 도착 → 배송 완료 → 책값)과 크리에이터 공정을 같은 자로 본다.
+  · 자료는 RPC liferary_flow_board() 하나. 살롱지기(eg_is_admin)만 받는다. 이 파일에는 이름이 없다
+  · 입금 · 신청서 · 통화 · 출고는 장부가 스스로 도장을 찍는다. 손으로 찍는 칸만 단추가 나온다
+  · 주소 끝에 #demo 를 붙이면 지어낸 자료로 움직인다(로그인 없음, 저장 안 됨)
+  · 장부 · 기준: 프로젝트 파일 운영/공정판/
+-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2eee7,#1b2422);--ink:light-dark(#26302d,#ece6da);--soft:light-dark(#5d645f,#b9b3a7);
+  --card:light-dark(#fffdf8,#24302d);--line:light-dark(#ddd5c6,#3a4744);--green:#2f4a45;--bar:light-dark(#4f7d73,#7fb0a4);--rail:light-dark(#e7e0d3,#32403c);--mus:#e3a83c;--red:light-dark(#a8321f,#f09a86)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.w{max-width:1080px;margin:0 auto;padding:0 16px}
+header{background:var(--green);color:#f2eee7;padding:20px 0 0}
+h1{font:700 28px/1.2 "Gowun Batang",serif;margin:0 0 4px}
+h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 12px}
+header p{margin:0;color:#dcd6c9;font-size:15px}
+.tabs{display:flex;gap:4px;margin-top:16px}
+.tabs button{border:0;border-radius:10px 10px 0 0;background:transparent;color:#dcd6c9;min-height:48px;padding:8px 18px;font:500 16px/1.2 "Noto Sans KR",sans-serif;cursor:pointer}
+.tabs [aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
+main{padding-top:20px!important;padding-bottom:64px!important}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0}
+.kpi div{padding:16px 18px;border-left:1px solid var(--line)}.kpi div:first-child{border:0}
+.kpi b{display:block;font:700 34px/1.15 "Gowun Batang",serif}.kpi b small{font-size:17px;font-weight:400}
+.kpi span{display:block;font-size:14px;color:var(--soft)}
+.kpi .late b{color:var(--red)}
+.soft{color:var(--soft);font-size:14px}p{margin:0 0 10px}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}.err:empty{display:none}
+button,.btn,select,input{min-height:44px;font:500 15px/1.2 "Noto Sans KR",sans-serif;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+input,select{font-size:16px;background:var(--bg)}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.go{background:var(--green);border-color:var(--green);color:#fff}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.todo button{width:100%;display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;text-align:left;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;line-height:1.45}
+.todo button:first-child{border-top:0}.todo .who{color:var(--soft);font-size:14px;font-weight:400}
+.d{font-weight:700;font-size:14px;white-space:nowrap}.d.late{color:var(--red)}
+.phase{font:700 16px/1.3 "Gowun Batang",serif;margin:18px 0 4px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px}
+.phase:first-of-type{margin-top:0}.phase span{font:400 14px/1.3 "Noto Sans KR",sans-serif;color:var(--soft)}
+.st{width:100%;border:0;border-radius:6px;padding:6px 0;display:grid;grid-template-columns:24px 138px minmax(0,1fr) 160px 84px;gap:10px;align-items:center;text-align:left}
+.st:hover,.todo button:hover,.it:hover{background:var(--bg)}
+.st .n{color:var(--soft);font-size:14px;text-align:right}.st .t{font-size:14px;color:var(--soft);font-weight:400}
+.bar{height:20px;display:flex;align-items:center;gap:8px}.bar i{display:block;height:14px;background:var(--bar);border-radius:0 4px 4px 0}.bar b{font-size:15px}
+.st .late{color:var(--red);font-size:14px;font-weight:700}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.tools input{flex:1 1 160px}
+.it{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 108px;gap:14px;align-items:center;text-align:left;line-height:1.4}
+.it .nm{font-weight:700}.it .s{font-weight:400;font-size:14px;color:var(--soft)}
+.seg{display:flex;gap:2px;margin-bottom:5px}.seg i{flex:1;height:10px;background:var(--rail)}.seg i:first-child{border-radius:4px 0 0 4px}.seg i:last-child{border-radius:0 4px 4px 0}
+.seg .on{background:var(--bar)}.seg .now{background:var(--mus)}.seg .hole{background:repeating-linear-gradient(135deg,var(--red) 0 3px,var(--rail) 3px 6px)}
+.it .d{text-align:right}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}th{border:0;color:var(--soft);font-weight:500}
+dialog{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px}
+dialog::backdrop{background:#0008}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.row .m{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;line-height:1}
+.row.on .m{background:var(--bar);border-color:var(--bar);color:light-dark(#fff,#1b2422)}.row.now .m{border-color:var(--mus);background:var(--mus)}.row.hole .m{border-color:var(--red)}
+.row .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.row .act input{width:150px;padding:8px}
+.demo{background:var(--mus);color:#26302d;padding:9px 0;font-size:14px;font-weight:500}.demo a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:700px){
+  .kpi{grid-template-columns:1fr 1fr}.kpi div:nth-child(odd){border-left:0}.kpi div:nth-child(n+3){border-top:1px solid var(--line)}
+  .st{grid-template-columns:20px 104px minmax(0,1fr) 74px;gap:8px}.st .t{grid-column:2/4;grid-row:2;margin-top:-6px}.st .late{text-align:right}
+  .it{grid-template-columns:minmax(0,1fr) auto}.it .mid{grid-column:1/-1;grid-row:2}
+  .todo button{grid-template-columns:78px minmax(0,1fr)}.todo .who{grid-column:2}
+  .stack thead{display:none}.stack tr{display:block;border-top:1px solid var(--line);padding:10px 0}.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l) " ";color:var(--soft)}
+  section{padding:16px 14px}
+  .row{grid-template-columns:26px minmax(0,1fr)}.row .act{grid-column:2;justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden><div class="w">연습 화면입니다. 이름과 날짜는 모두 지어낸 것이고, 눌러 보셔도 저장되지 않습니다. <a href="#" id="real">진짜 공정판 열기</a></div></div>
+<header><div class="w"><h1>라이프러리 공정판</h1><p id="sub">문을 여는 중입니다.</p>
+<div class="tabs" role="tablist" id="tabs" hidden><button role="tab" data-t="book">책 공정</button><button role="tab" data-t="creator">크리에이터 공정</button></div></div></header>
+<main class="w" id="main"></main>
+<dialog id="dlg"></dialog>
+
+<script type="module">
+const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 날짜는 모두 'YYYY-MM-DD' 글자. 셈할 때만 날수로 바꾼다 */
+const N = d => Date.parse(d + 'T00:00:00Z') / 864e5, D = n => new Date(n * 864e5).toISOString().slice(0, 10);
+const md = d => d ? Number(d.slice(5,7)) + '/' + Number(d.slice(8)) : '', wd = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()];
+const mid = a => { if (!a.length) return null; a = [...a].sort((x,y) => x-y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h-1] + a[h]) / 2; };
+const KIND = { sale:'손님 책', trial:'체험단', reorder:'중쇄', first:'첫 행사', again:'다시 여는 행사' };
+const GOAL = { contact:{ n:100, by:'2027-01-29' }, yes:{ n:10, by:'2027-02-28' } };   /* 12/27 소로 결정 · 장부 주간 계획 */
+
+/* ── 셈 ── 한 사람이 어디에 있고, 언제까지이고, 얼마나 걸렸는지 */
+export function calc(B){
+  const due = {}; for (const d of B.dates) due[d.grp + '|' + d.step] = d.due_on;
+  return B.items.map(i => {
+    const st = B.steps.filter(s => s.flow === i.flow && s.kinds.includes(i.kind));
+    let last = -1; st.forEach((s, k) => { if (i.marks[s.key]) last = k; });
+    const rows = st.map((s, k) => {
+      const m = i.marks[s.key], b = s.base ? st.findIndex(x => x.key === s.base) : k - 1;
+      const bm = b >= 0 ? i.marks[st[b].key] : null, from = bm?.on ?? null;
+      const by = due[i.item + '|' + s.key] ?? due[i.grp + '|' + s.key] ?? (from && s.days != null && k ? D(N(from) + s.days) : null);
+      const took = m?.on && from ? N(m.on) - N(from) : null;
+      return { ...s, mark:m, due:by, took: took >= 0 ? took : null, ontime: m?.on && by && k ? N(m.on) <= N(by) : null,
+        state: m ? 'on' : k < last ? 'hole' : k === last + 1 ? 'now' : 'yet', ready: !m && (s.base ? !!bm : k <= last + 1) };
+    });
+    const cur = rows.find(r => r.state === 'now') || null, holes = rows.filter(r => r.state === 'hole');
+    const live = !i.closed && (cur || holes.length);
+    /* 기한을 재는 칸: 지금 칸 · 빠진 칸 · 앞 칸과 나란히 가는 칸(몫 정산 등) */
+    const open = live ? rows.filter(r => !r.mark && (r.state !== 'yet' || (r.base && r.ready))) : [];
+    const lateBy = r => r.due ? N(B.today) - N(r.due) : null;
+    const next = open.filter(r => r.due).sort((a, b) => N(a.due) - N(b.due))[0] || null;
+    const a = i.marks.apply?.on, z = i.marks.arrive?.on;
+    return { ...i, rows, cur, holes, live, open, next, late: open.some(r => lateBy(r) > 0), total: a && z ? N(z) - N(a) : null };
+  });
+}
+export function stepStats(B, items, flow){
+  return B.steps.filter(s => s.flow === flow).map(s => {
+    const all = items.filter(i => i.flow === flow).flatMap(i => i.rows.filter(r => r.key === s.key).map(r => ({ i, r })));
+    return { ...s, now: all.filter(x => x.i.live && (x.i.cur?.key === s.key)).length, passed: all.filter(x => x.r.mark).length,
+      late: all.filter(x => x.i.open.includes(x.r) && x.r.due && N(x.r.due) < N(B.today)).length, took: mid(all.map(x => x.r.took).filter(x => x != null)) };
+  });
+}
+
+/* ── 그리기 ── */
+let cap = 15, B, items, tab = 'book', sb = null, demo = false, F = { q:'', s:'live', step:'' };
+const dl = (r, today) => { if (!r?.due) return ''; const n = N(r.due) - N(today); return n < 0 ? `<span class="d late">${-n}일 늦음</span>` : n === 0 ? '<span class="d">오늘까지</span>' : `<span class="d">${md(r.due)} (${n}일)</span>`; };
+const num = n => n == null ? '아직' : Number.isInteger(n) ? n : n.toFixed(1);
+function draw(){
+  items = calc(B);
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
+  $('#tabs').hidden = false;
+  const mine = items.filter(i => i.flow === tab), live = mine.filter(i => i.live), late = live.filter(i => i.late), S = stepStats(B, items, tab);
+  $('#sub').textContent = `${md(B.today)} (${wd(B.today)}) · 책 ${items.filter(i => i.flow === 'book' && i.live).length}건, 크리에이터 ${items.filter(i => i.flow === 'creator' && i.live).length}명이 움직이고 있습니다.`;
+  const passed = k => S.find(s => s.key === k)?.passed ?? 0;
+  const ot = mine.flatMap(i => i.rows.map(r => r.ontime)).filter(x => x != null), hit = ot.filter(Boolean).length;
+  const std = B.steps.filter(s => s.flow === 'book' && s.no <= 14).reduce((a, s) => a + s.days, 0);
+  const full = mid(mine.filter(i => i.kind === 'sale').map(i => i.total).filter(x => x != null));
+  const K = tab === 'book' ? [
+    [live.length, '건', '지금 짓고 있는 책'], [late.length, '건', '기한이 지난 책', late.length],
+    [full == null ? '아직' : num(full), full == null ? '' : '일', `신청서에서 배송까지, 표준 ${std}일 〰`],
+    [ot.length ? Math.round(hit / ot.length * 100) : '아직', ot.length ? '%' : '', '제때 끝난 칸']] : [
+    [passed('contact'), ` / ${GOAL.contact.n}명`, `창구 확인, ${md(GOAL.contact.by)}까지`], [passed('yes'), ` / ${GOAL.yes.n}명`, '하겠다는 답, 2월 목표'],
+    [passed('ask') ? Math.round(passed('yes') / passed('ask') * 100) : '아직', passed('ask') ? '%' : '', '승낙률, 견줄 기준 10% 〰'], [late.length, '명', '기한이 지난 사람', late.length]];
+  /* 오늘 챙길 일: 늦은 것과 사흘 안. 같은 칸 · 같은 날은 한 줄로 묶는다 */
+  const T = {}; for (const i of live) for (const r of i.open) if (r.due && N(r.due) - N(B.today) <= 3) (T[r.due + r.key] ??= { r, l:[] }).l.push(i);
+  const todo = Object.values(T).sort((a, b) => N(a.r.due) - N(b.r.due) || a.r.no - b.r.no);
+  const max = Math.max(1, ...S.map(s => s.now)); let ph = '';
+  const flow = S.map(s => { const head = s.phase !== ph ? `<div class="phase">${esc(ph = s.phase)}<span>${S.filter(x => x.phase === s.phase).reduce((a, x) => a + x.now, 0)}${tab === 'book' ? '건' : '명'}</span></div>` : '';
+    return head + `<button class="st" data-step="${s.key}" aria-label="${esc(s.name)} ${s.now}, 눌러서 명단 보기"><span class="n">${s.no}</span><span>${esc(s.name)}</span>
+      <span class="bar">${s.now ? `<i style="width:calc((100% - 44px)*${s.now / max})"></i><b>${s.now}</b>` : '<span class="soft">0</span>'}</span>
+      <span class="t">${s.days == null ? '날짜로 정함' : s.no === 1 ? '시작' : `표준 ${s.days}일`}${s.took != null && s.no > 1 ? `, 실제 ${num(s.took)}일` : ''}</span><span class="late">${s.late ? s.late + (tab === 'book' ? '건' : '명') + ' 늦음' : ''}</span></button>`; }).join('');
+  main.innerHTML = `<section class="kpi">${K.map(k => `<div${k[3] ? ' class="late"' : ''}><b>${k[0]}<small>${k[1]}</small></b><span>${k[2]}</span></div>`).join('')}</section>
+  <section><h2>오늘 챙길 일</h2><div class="todo">${todo.length ? todo.map((t, n) => `<button data-todo="${n}">${dl(t.r, B.today)}<span><b>${esc(t.r.name)}</b><br>${t.l.slice(0, 3).map(i => esc(i.label)).join(', ')}${t.l.length > 3 ? ` 외 ${t.l.length - 3}명` : ''}</span><span class="who">${esc(t.r.who)}</span></button>`).join('')
+    : `<p class="soft">늦은 일도, 사흘 안에 닥친 일도 없습니다.</p>`}</div></section>
+  <section><h2>${tab === 'book' ? '열다섯 칸, 지금 어디에 몇 건' : '열두 칸, 지금 어디에 몇 명'}</h2>${flow}</section>
+  <section id="list"><h2>한 ${tab === 'book' ? '권' : '명'}씩 보기</h2><div class="tools"><input id="q" type="search" placeholder="이름 찾기" aria-label="이름 찾기" value="${esc(F.q)}">
+    <select id="fs" aria-label="상태"><option value="live">진행 중</option><option value="late">늦음</option><option value="done">끝남</option><option value="closed">멈춤</option></select>
+    <select id="fp" aria-label="단계"><option value="">모든 단계</option>${S.map(s => `<option value="${s.key}">${s.no} ${esc(s.name)}</option>`).join('')}</select></div><div id="rows"></div></section>
+  <section><details><summary>단계 기준표 보기</summary><table class="stack"><thead><tr><th></th><th>단계</th><th>끝났다고 보는 기준</th><th>맡는 이</th><th>기한</th><th>소로님 손</th></tr></thead><tbody>${S.map(s => `<tr><td>${s.no}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.done_when)}</td><td data-l="맡는 이">${esc(s.who)}</td>
+    <td data-l="기한">${s.days == null ? '날짜로 정함' : s.no === 1 ? '시작' : (s.base ? '행사 마감 뒤 ' : '앞 칸 뒤 ') + s.days + '일 ' + s.sure}</td>${s.soro ? `<td data-l="소로님 손">${esc(s.soro)}</td>` : '<td></td>'}</tr>`).join('')}</tbody></table>
+    <p class="soft" style="margin-top:10px">⭕ 정해진 날수, 〰 어림한 날수입니다. 〰는 첫 네 권의 실제 날수를 보고 고칩니다.</p></details></section>`;
+  $('#fs').value = F.s; $('#fp').value = F.step; rows();
+  main.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => { const t = todo[b.dataset.todo]; if (t.l.length === 1) return show(t.l[0].item); F = { q:'', s:'live', step:t.r.key }; toList(); });
+  main.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { F = { q:'', s:'live', step:b.dataset.step }; toList(); });
+  $('#q').oninput = e => { F.q = e.target.value; rows(); }; $('#fs').onchange = e => { F.s = e.target.value; rows(); }; $('#fp').onchange = e => { F.step = e.target.value; rows(); };
+}
+function toList(){ $('#q').value = F.q; $('#fs').value = F.s; $('#fp').value = F.step; rows(); $('#list').scrollIntoView({ block:'start' }); }
+function rows(){
+  const L = items.filter(i => i.flow === tab && (!F.q || i.label.toLowerCase().includes(F.q.trim().toLowerCase()))
+    && ({ live:i.live, late:i.live && i.late, done:!i.closed && !i.live, closed:!!i.closed })[F.s]
+    && (!F.step || i.cur?.key === F.step || i.open.some(r => r.key === F.step)))
+    .sort((a, b) => N(a.next?.due ?? '2999-01-01') - N(b.next?.due ?? '2999-01-01') || a.label.localeCompare(b.label, 'ko'));
+  $('#rows').innerHTML = L.length ? L.slice(0, cap).map(i => `<button class="it" data-i="${esc(i.item)}"><span><span class="nm">${esc(i.label)}</span><br><span class="s">${esc(KIND[i.kind])}${i.grp && i.grp !== KIND[i.kind] ? ' · ' + esc(i.grp) : ''}</span></span>
+    <span class="mid"><span class="seg" aria-hidden="true">${i.rows.map(r => `<i class="${r.state}"></i>`).join('')}</span><span class="s">${i.closed ? esc(i.reason) : i.cur ? `${i.cur.no}번 ${esc(i.cur.name)} 차례` : '모두 끝남'}${!i.closed && i.holes.length ? `, 빠진 칸 ${i.holes.map(h => esc(h.name)).join(', ')}` : ''}</span></span>
+    ${i.live ? dl(i.next, B.today) || '<span></span>' : `<span class="d">${i.closed ? md(i.closed) : '끝'}</span>`}</button>`).join('') + (L.length > cap ? `<button id="more" style="width:100%;margin-top:8px">${L.length - cap}${tab === 'book' ? '건' : '명'} 더 보기</button>` : '')
+    : `<p class="soft">${items.some(i => i.flow === tab) ? '여기에 해당하는 이름이 없습니다.' : tab === 'book' ? '아직 들어온 신청서가 없습니다. 첫 신청서가 오면 저절로 나타납니다.' : '아직 적힌 크리에이터가 없습니다.'}</p>`;
+  if ($('#more')) $('#more').onclick = () => { cap += 50; rows(); };
+  $('#rows').querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(b.dataset.i));
+}
+const ERR = { not_admin:'로그인이 풀렸습니다. 다시 로그인해 주십시오.', future_date:'오지 않은 날에는 도장을 찍을 수 없습니다.', next_started:'다음 행사가 이미 시작되어 되돌릴 수 없습니다.', closed:'멈춘 상태입니다. 먼저 다시 이어 주십시오.' };
+function show(id){
+  const i = items.find(x => x.item === id); if (!i) return dlg.close();
+  const c = i.flow === 'creator' ? B.creators[id.split(':')[1]] : null, hand = r => r.hand.includes(i.kind) && !i.closed;
+  dlg.innerHTML = `<div class="top"><div><h2 style="margin:0">${esc(i.label)}</h2><p class="soft">${esc(KIND[i.kind])}${i.grp ? ' · ' + esc(i.grp) : ''}${i.closed ? ` · ${md(i.closed)} ${esc(i.reason)}` : ''}</p></div><button data-x="shut">닫기</button></div>
+   ${c ? `<p class="soft">${[c.category, c.grade && 'A급 가능성 ' + c.grade, c.contact, c.ref && `모신 손님 ${c.guests}명`].filter(Boolean).map(esc).join(' · ')}</p><p><a class="btn" href="${esc(/^https?:\/\//.test(c.url) ? c.url : '#')}" target="_blank" rel="noopener">채널 열기</a></p>` : ''}
+   <p class="err" role="alert"></p>
+   ${i.rows.map(r => `<div class="row ${r.state}"><span class="m" aria-hidden="true">${r.state === 'on' ? '✓' : r.state === 'hole' ? '!' : ''}</span>
+     <div><b>${r.no} ${esc(r.name)}</b><br><span class="soft">${r.mark ? `${r.mark.on ? md(r.mark.on) + ' 끝남' : '끝남'}${r.took != null ? `, ${r.took}일 걸림` : ''}${r.ontime === false ? ` (기한 ${md(r.due)})` : ''}` : esc(r.done_when)}</span>${r.mark || i.closed ? '' : ' ' + dl(r, B.today)}</div>
+     <div class="act">${!hand(r) ? (r.mark || !i.live || r.state === 'yet' ? '' : '<span class="soft">장부가 저절로 찍습니다</span>') : r.mark ? `<button data-x="undo" data-k="${r.key}">되돌리기</button>`
+       : r.ready || r.state === 'hole' ? `<input type="date" id="d-${r.key}" value="${B.today}" max="${B.today}" aria-label="${esc(r.name)} 끝난 날"><button class="go" data-x="mark" data-k="${r.key}">끝남</button>` : ''}
+     ${!r.mark && i.live && r.no > 1 ? `<button data-x="move" data-k="${r.key}">기한 ${r.due ? '옮기기' : '정하기'}</button><span id="mv-${r.key}" hidden><input type="date" id="g-${r.key}" value="${r.due || B.today}" aria-label="${esc(r.name)} 새 기한"> <button data-x="due" data-k="${r.key}">이 날로</button></span>` : ''}</div></div>`).join('')}
+   ${/^[TC]:/.test(id) ? `<div class="row"><span></span><div class="soft">${i.closed ? '멈춘 상태입니다.' : '더 이어 가지 않을 때 까닭을 적고 멈춥니다.'}</div><div class="act">${i.closed ? '<button data-x="reopen">다시 잇기</button>' : `<input id="why" placeholder="까닭" aria-label="멈추는 까닭" maxlength="100"><button data-x="stop">멈춤</button>`}</div></div>` : ''}`;
+  dlg.onclick = async e => {
+    if (e.target === dlg) return dlg.close();
+    const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x, k = b.dataset.k;
+    if (x === 'shut') return dlg.close();
+    if (x === 'move'){ b.hidden = true; $('#mv-' + k).hidden = false; return $('#g-' + k).focus(); }
+    b.disabled = true;
+    try{
+      if (x === 'due') await rpc('liferary_flow_due', { p_item:id, p_step:k, p_due:$('#g-' + k).value || null });
+      if (x === 'mark') await rpc('liferary_flow_mark', { p_item:id, p_step:k, p_on:$('#d-' + k).value || B.today });
+      if (x === 'undo') await rpc('liferary_flow_mark', { p_item:id, p_step:k, p_undo:true });
+      if (x === 'stop') await rpc('liferary_flow_close', { p_item:id, p_reason:$('#why').value });
+      if (x === 'reopen') await rpc('liferary_flow_close', { p_item:id, p_reason:'', p_undo:true });
+      await load(); const y = dlg.scrollTop; draw(); show(id); dlg.scrollTop = y;
+    }catch(err){ b.disabled = false; const p = dlg.querySelector('.err'); p.textContent = '저장하지 못했습니다. ' + (ERR[err.message] || err.message); p.scrollIntoView({ block:'nearest' }); }
+  };
+  if (!dlg.open) dlg.showModal();
+}
+
+/* ── 자료 ── */
+async function rpc(fn, p){
+  if (demo) return demoRpc(fn, p);
+  const { data, error } = await sb.rpc(fn, p); if (error) throw new Error(error.message); return data;
+}
+async function load(){ if (!demo) B = await rpc('liferary_flow_board'); }
+
+/* 연습 자료: 지어낸 이름뿐이다. 단계 기준은 장부와 같은 꼴 */
+const DS = `book|apply|모시기|신청서 도착|신청서 또는 주문서가 장부에 들어옴|손님|0||⭕|sale,trial,reorder||
+book|pay1|모시기|첫 입금 확인|첫 이야기 27,500원(중쇄는 주문 금액)이 통장과 맞음|기계|1||⭕|sale,reorder||
+book|intro|모시기|소개서와 사진|부모님 소개서가 있고 사진이 열 장 이상|손님|1||〰|sale,trial||
+book|calls2|듣기|통화 두 번|회차로 센 통화가 두 번|혜진|2||⭕|sale,trial||
+book|letter|듣기|첫 이야기 편지|단편 한 편 반을 소로님이 읽고 자녀께 보냄|카리 · 맥스|1||〰|sale||보내기 전 읽기 〰5분
+book|pay2|듣기|이어지는 입금|99,000원이 통장과 맞음|손님|5||⭕|sale||
+book|calls12|듣기|통화 열두 번|회차로 센 통화가 열두 번|혜진|10||⭕|sale,trial||
+book|order|짓기|책 주문 확인|자녀가 책 주문 화면에서 주문하고 주소를 적음|손님|7||⭕|sale||
+book|draft|짓기|원고 열두 편|카리가 쓰고 맥스가 녹취와 대조를 마침|카리 · 맥스|4||〰|sale,trial|sale,trial|
+book|family|짓기|가족 확인|답을 반영했거나, 알림 두 번 뒤 기한이 지남|자녀|5||〰|sale,trial|sale,trial|
+book|approve|짓기|조판과 승인|208쪽 · 표지 · 띠지가 점검을 지나고 승인 카드에 서명|비너스 · 소로|1||〰|sale,trial|sale,trial|승인 카드 〰5분
+book|print|보내기|북토리 발주|책번호 대조를 지나 주문과 결제가 끝남|클리오 · 소로|1||〰|sale,trial,reorder|trial|발주 한 줄 확인
+book|ship|보내기|출고|송장 번호가 나옴|북토리|7||〰|sale,trial,reorder||
+book|arrive|보내기|배송 완료|손님 손에 닿은 것을 확인|택배|2||〰|sale,trial,reorder|trial|
+book|pay3|보내기|책값 확인|148,500원이 통장과 맞음|손님|7||⭕|sale||
+creator|found|찾기|후보로 적음|채널 주소와 갈래, A급 가능성이 명단에 있음|클리오|0||⭕|first||
+creator|contact|찾기|창구 확인|공개된 업무 메일이나 제안 단추를 직접 봄|클리오|7||〰|first||
+creator|ask|모시기|제안 보냄|소로님이 좋다고 하신 글이 나감|클리오|||〰|first|first|글 확인 한 번
+creator|reply|모시기|답 받음|어떤 답이든 옴|크리에이터|7||〰|first|first|
+creator|yes|모시기|하겠다는 답|행사를 열겠다고 말함|크리에이터|5||〰|first|first|
+creator|terms|준비|조건 합의|몫과 정산 날, 세금계산서 여부를 서로 확인|클리오|3||〰|first|first|
+creator|kit|준비|꾸러미 전달|견본책 · 말 카드 · 전용 주소가 건너감|클리오|2||〰|first|first|
+creator|open|열기|행사 시작|첫 글이나 영상이 올라감|크리에이터|7||〰|first,again|first,again|
+creator|close|열기|행사 마감|모신 손님 수를 셈|클리오|7||〰|first,again|first,again|
+creator|next|이어 가기|다음 행사 약속|다음에 여실 날을 받음|클리오|1|close|〰|first,again|first,again|
+creator|share1|이어 가기|첫 몫 드림|99,000원까지 내신 손님마다 3만 원|소로|14|close|⭕|first,again|first,again|송금
+creator|share2|이어 가기|나머지 몫 드림|책값이 들어온 손님마다 나머지|소로|75|close|〰|first,again|first,again|송금`;
+export function demoBoard(){
+  const t0 = N('2027-04-05'), seen = {}; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const steps = DS.split('\n').map(l => { const [flow, key, phase, name, done_when, who, days, base, sure, kinds, hand, soro] = l.split('|'); seen[flow] = (seen[flow] || 0) + 1;
+    return { flow, key, no:seen[flow], phase, name, done_when, who, days:days === '' ? null : +days, base:base || null, sure, kinds:kinds.split(','), hand:hand ? hand.split(',') : [], soro:soro || null }; });
+  const items = [], creators = {}, make = (item, flow, kind, label, grp, upto, slack, skip) => {
+    const st = steps.filter(s => s.flow === flow && s.kinds.includes(kind)).slice(0, upto), gaps = st.map((s, k) => k ? Math.max(s.days ? 1 : 0, Math.min(s.base ? 1 : 99, Math.round((s.days ?? 5) * (.7 + rnd() * .6)))) : 0);
+    let d = t0 - slack - gaps.reduce((a, b) => a + b, 0); const marks = {};
+    st.forEach((s, k) => { d += gaps[k]; if (s.key !== skip) marks[s.key] = { on:D(d), auto:!s.hand.includes(kind) }; });
+    items.push({ item, flow, kind, label, grp, closed:null, reason:null, marks }); };
+  '가람 나래 다온 라온 마루 바다 새론 아라 자람 차오름 하람 한결 도담 미르 보람 솔찬'.split(' ').forEach((n, k) => make('S:D' + k, 'book', 'sale', '가상 ' + n, '본대', [15,15,14,13,12,11,11,10,9,8,7,7,6,5,3,1][k], [9,3,2,4,3,1,0,3,6,1,4,2,2,0,2,0][k], k === 9 ? 'intro' : ''));
+  ['은별','단비'].forEach((n, k) => make('T:D' + k, 'book', 'trial', '가상 ' + n, '2기', 5 + k, k + 1));
+  ['늘봄','초롱','샛별'].forEach((n, k) => make('R:D' + k, 'book', 'reorder', '가상 ' + n, '중쇄', 2 + k, k));
+  items[14].closed = '2027-04-03'; items[14].reason = '편지에서 멈춤';
+  for (let k = 0; k < 46; k++){ const u = k < 2 ? 11 : k < 4 ? 10 : k < 6 ? 8 : k < 8 ? 7 : k < 10 ? 5 : k < 14 ? 4 : k < 30 ? 3 : 2;
+    creators[k] = { url:'https://www.youtube.com/', category:'살림 공구', grade:['높음','보통','❓'][k % 3], contact:'업무 문의 메일', ref:k < 8 ? 'a' + k : null, guests:k < 6 ? 12 - k * 2 : 0, rounds:k < 4 ? 2 : 1 };
+    make(`C:${k}:1`, 'creator', 'first', '가상 채널 ' + (k + 1), ['1묶음','2묶음','3묶음'][k % 3], u, k < 14 ? k % 5 : k % 9);
+    if (k < 4) make(`C:${k}:2`, 'creator', 'again', '가상 채널 ' + (k + 1), '2번째 행사', k < 2 ? 1 : 0, 2); }
+  items.filter(i => i.flow === 'creator' && i.marks.reply && !i.marks.yes).slice(0, 2).forEach(i => { i.closed = '2027-04-02'; i.reason = '거절'; });
+  return { today:D(t0), steps, items, creators, dates:[{ grp:'C:2:2', step:'open', due_on:D(t0 + 7) }, { grp:'C:3:2', step:'open', due_on:D(t0 + 14) }] };
+}
+function demoRpc(fn, p){
+  const i = B.items.find(x => x.item === p.p_item);
+  if (fn === 'liferary_flow_due'){ B.dates = B.dates.filter(d => d.grp !== p.p_item || d.step !== p.p_step); if (p.p_due) B.dates.push({ grp:p.p_item, step:p.p_step, due_on:p.p_due }); return; }
+  if (fn === 'liferary_flow_close'){ i.closed = p.p_undo ? null : B.today; i.reason = p.p_undo ? null : p.p_reason || '멈춤'; return; }
+  const [, c, r] = p.p_item.split(':'), nx = `C:${c}:${+r + 1}`;
+  if (p.p_undo){ const n = B.items.find(x => x.item === nx); if (p.p_step === 'next' && n && Object.keys(n.marks).length) throw new Error('next_started'); delete i.marks[p.p_step]; if (p.p_step === 'next') B.items = B.items.filter(x => x.item !== nx); return; }
+  if (p.p_on > B.today) throw new Error('future_date');
+  i.marks[p.p_step] = { on:p.p_on, auto:false };
+  if (p.p_step === 'next' && !B.items.some(x => x.item === nx)) B.items.push({ ...i, item:nx, kind:'again', grp:+r + 1 + '번째 행사', marks:{} });
+}
+
+/* ── 문지기 ── */
+async function boot(){
+  demo = location.hash === '#demo'; $('#demo').hidden = !demo; if (dlg.open) dlg.close();
+  if (demo){ B = demoBoard(); return draw(); }
+  main.innerHTML = '<p class="soft">장부를 읽는 중입니다.</p>'; $('#tabs').hidden = true;
+  if (!sb){ const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    sb = createClient('https://cyhlotwdisjvoxvfkpnd.supabase.co', 'sb_publishable_jYYfQV_wQgMRFjSUuDq7xA_gWc9vsnR', { auth:{ storageKey:'eungyo-auth', persistSession:true, autoRefreshToken:true } }); }
+  const { data:{ session } } = await sb.auth.getSession(), { data:ok } = session ? await sb.rpc('eg_is_admin') : { data:false };
+  if (!ok){ $('#sub').textContent = '소로님만 여실 수 있는 화면입니다.';
+    main.innerHTML = '<section><p>이 브라우저에서 EG에 관리자 계정으로 로그인하신 뒤, 이 화면을 새로고침해 주십시오.</p><a class="btn go" href="https://app.egsalon.com/" target="_blank">EG 로그인 열기</a> <a class="btn" href="#demo">연습 화면 보기</a></section>'; return; }
+  await load(); draw();
+}
+const start = () => boot().catch(e => { $('#sub').textContent = '화면을 열지 못했습니다. ' + e.message; main.innerHTML = '<section><p>잠시 뒤 새로고침해 주십시오.</p></section>'; });
+$('#real').onclick = e => { e.preventDefault(); location.hash = ''; };
+$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b){ tab = b.dataset.t; F = { q:'', s:'live', step:'' }; cap = 15; draw(); } };
+addEventListener('hashchange', start);
+/* 켜 둔 화면으로 돌아오시면 장부를 다시 읽는다 */
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && !demo && B && !dlg.open) try{ await load(); draw(); }catch{} });
+start();
+</script>
+</body>
+</html>
