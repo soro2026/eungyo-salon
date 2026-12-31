@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <!--
   라이프러리 · 공정판 v1 (12/28)
-  책 공정(신청서 도착 → 배송 완료 → 책값)과 크리에이터 공정을 같은 자로 본다.
+  책 공정(신청서 도착 → 배송 완료 → 책값)과 캡틴 공정을 같은 자로 본다.
   · 자료는 RPC liferary_flow_board() 하나. 살롱지기(eg_is_admin)만 받는다. 이 파일에는 이름이 없다
   · 입금 · 신청서 · 통화 · 출고는 장부가 스스로 도장을 찍는다. 손으로 찍는 칸만 단추가 나온다
   · 주소 끝에 #demo 를 붙이면 지어낸 자료로 움직인다(로그인 없음, 저장 안 됨)
@@ -83,7 +83,7 @@ dialog::backdrop{background:#0008}
 <body>
 <div class="demo" id="demo" hidden><div class="w">연습 화면입니다. 이름과 날짜는 모두 지어낸 것이고, 눌러 보셔도 저장되지 않습니다. <a href="#" id="real">진짜 공정판 열기</a></div></div>
 <header><div class="w"><h1>라이프러리 공정판</h1><p id="sub">문을 여는 중입니다.</p>
-<div class="tabs" role="tablist" id="tabs" hidden><button role="tab" data-t="book">책 공정</button><button role="tab" data-t="creator">크리에이터 공정</button></div></div></header>
+<div class="tabs" role="tablist" id="tabs" hidden><button role="tab" data-t="book">책 공정</button><button role="tab" data-t="creator">캡틴 공정</button></div></div></header>
 <main class="w" id="main"></main>
 <dialog id="dlg"></dialog>
 
@@ -138,7 +138,7 @@ function draw(){
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
   $('#tabs').hidden = false;
   const mine = items.filter(i => i.flow === tab), live = mine.filter(i => i.live), late = live.filter(i => i.late), S = stepStats(B, items, tab);
-  $('#sub').textContent = `${md(B.today)} (${wd(B.today)}) · 책 ${items.filter(i => i.flow === 'book' && i.live).length}건, 크리에이터 ${items.filter(i => i.flow === 'creator' && i.live).length}명이 움직이고 있습니다.`;
+  $('#sub').textContent = `${md(B.today)} (${wd(B.today)}) · 책 ${items.filter(i => i.flow === 'book' && i.live).length}건, 캡틴 ${items.filter(i => i.flow === 'creator' && i.live).length}명이 움직이고 있습니다.`;
   const passed = k => S.find(s => s.key === k)?.passed ?? 0;
   const ot = mine.flatMap(i => i.rows.map(r => r.ontime)).filter(x => x != null), hit = ot.filter(Boolean).length;
   const std = B.steps.filter(s => s.flow === 'book' && s.no <= 14).reduce((a, s) => a + s.days, 0);
@@ -181,7 +181,7 @@ function rows(){
   $('#rows').innerHTML = L.length ? L.slice(0, cap).map(i => `<button class="it" data-i="${esc(i.item)}"><span><span class="nm">${esc(i.label)}</span><br><span class="s">${esc(KIND[i.kind])}${i.grp && i.grp !== KIND[i.kind] ? ' · ' + esc(i.grp) : ''}</span></span>
     <span class="mid"><span class="seg" aria-hidden="true">${i.rows.map(r => `<i class="${r.state}"></i>`).join('')}</span><span class="s">${i.closed ? esc(i.reason) : i.cur ? `${i.cur.no}번 ${esc(i.cur.name)} 차례` : '모두 끝남'}${!i.closed && i.holes.length ? `, 빠진 칸 ${i.holes.map(h => esc(h.name)).join(', ')}` : ''}</span></span>
     ${i.live ? dl(i.next, B.today) || '<span></span>' : `<span class="d">${i.closed ? md(i.closed) : '끝'}</span>`}</button>`).join('') + (L.length > cap ? `<button id="more" style="width:100%;margin-top:8px">${L.length - cap}${tab === 'book' ? '건' : '명'} 더 보기</button>` : '')
-    : `<p class="soft">${items.some(i => i.flow === tab) ? '여기에 해당하는 이름이 없습니다.' : tab === 'book' ? '아직 들어온 신청서가 없습니다. 첫 신청서가 오면 저절로 나타납니다.' : '아직 적힌 크리에이터가 없습니다.'}</p>`;
+    : `<p class="soft">${items.some(i => i.flow === tab) ? '여기에 해당하는 이름이 없습니다.' : tab === 'book' ? '아직 들어온 신청서가 없습니다. 첫 신청서가 오면 저절로 나타납니다.' : '아직 적힌 캡틴이 없습니다.'}</p>`;
   if ($('#more')) $('#more').onclick = () => { cap += 50; rows(); };
   $('#rows').querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(b.dataset.i));
 }
@@ -221,7 +221,7 @@ async function rpc(fn, p){
   if (demo) return demoRpc(fn, p);
   const { data, error } = await sb.rpc(fn, p); if (error) throw new Error(error.message); return data;
 }
-async function load(){ if (!demo) B = await rpc('liferary_flow_board'); }
+async function load(){ if (!demo) { B = await rpc('liferary_flow_board'); for (const x of B.steps || []) x.who = (x.who || '').replace('\ud06c리에이터', '캡틴'); } } // 화면에서는 캡틴이라 부른다 (12/31 소로)
 
 /* 연습 자료: 지어낸 이름뿐이다. 단계 기준은 장부와 같은 꼴 */
 const DS = `book|apply|모시기|신청서 도착|신청서 또는 주문서가 장부에 들어옴|손님|0||⭕|sale,trial,reorder||
@@ -242,11 +242,11 @@ book|pay3|보내기|책값 확인|82,500원이 통장과 맞음|손님|3||⭕|sa
 creator|found|찾기|후보로 적음|채널 주소와 갈래, A급 가능성이 명단에 있음|클리오|0||⭕|first||
 creator|contact|찾기|창구 확인|공개된 업무 메일이나 제안 단추를 직접 봄|클리오|7||〰|first||
 creator|ask|모시기|제안 보냄|소로님이 좋다고 하신 글이 나감|클리오|||〰|first|first|글 확인 한 번
-creator|reply|모시기|답 받음|어떤 답이든 옴|크리에이터|7||〰|first|first|
-creator|yes|모시기|하겠다는 답|행사를 열겠다고 말함|크리에이터|5||〰|first|first|
+creator|reply|모시기|답 받음|어떤 답이든 옴|캡틴|7||〰|first|first|
+creator|yes|모시기|하겠다는 답|행사를 열겠다고 말함|캡틴|5||〰|first|first|
 creator|terms|준비|조건 합의|몫과 정산 날, 세금계산서 여부를 서로 확인|클리오|3||〰|first|first|
 creator|kit|준비|꾸러미 전달|견본책 · 말 카드 · 전용 주소가 건너감|클리오|2||〰|first|first|
-creator|open|열기|행사 시작|첫 글이나 영상이 올라감|크리에이터|7||〰|first,again|first,again|
+creator|open|열기|행사 시작|첫 글이나 영상이 올라감|캡틴|7||〰|first,again|first,again|
 creator|close|열기|행사 마감|모신 손님 수를 셈|클리오|7||〰|first,again|first,again|
 creator|next|이어 가기|다음 행사 약속|다음에 여실 날을 받음|클리오|1|close|〰|first,again|first,again|
 creator|share1|이어 가기|첫 몫 드림|165,000원까지 내신 손님마다 3만 원|소로|14|close|⭕|first,again|first,again|송금
