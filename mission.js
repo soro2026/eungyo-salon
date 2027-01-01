@@ -274,6 +274,7 @@
   function mount(){
     if (root) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (!window.egCount){ const ec = document.createElement('script'); ec.src = 'eg_count.js?v=0101a'; document.head.appendChild(ec); }   /* 0101 — 한마디 칸 글자수 */
     root = document.createElement('div'); root.className = 'egm';
     root.innerHTML = `
       <div class="egm-chip" id="egm-chip" role="button" tabindex="0"><i></i><span><small id="egm-chip-s">진행 중</small> <b id="egm-chip-t">—</b></span><span class="egm-lights" id="egm-lights"></span></div>
@@ -628,7 +629,7 @@
   function hint(){
     const min = (CUR && CUR.min_chars) || 200;
     const n = $('egm-m-ta').value.replace(/\s+$/, '').length;
-    $('egm-m-hint').textContent = n < min ? '조금 더 적어 주세요' : '';
+    $('egm-m-hint').textContent = n.toLocaleString('ko-KR') + '자' + (n < min ? ' · 조금 더 적어 주세요' : '');   /* 0101 소로 — 글자수는 늘 보인다 */
     $('egm-m-save').disabled = n < min;
   }
   function closeModal(){ $('egm-mveil').classList.remove('on'); $('egm-essay').classList.remove('on'); $('egm-voices').classList.remove('on'); }
@@ -808,7 +809,7 @@
       + ' &nbsp;' + esc(t.body) + '<span class="egm-tby">' + kwhen(t.at) + '</span>'
       + (t.mine ? '<button class="egm-tdel" type="button" data-tdel="' + t.id + '">지우기</button>' : '') + '</div>').join('');
     return '<div class="egm-talk">' + lines
-      + '<div class="egm-tform"><input class="egm-tin" type="text" maxlength="300" data-run="' + v.run_id + '" placeholder="' + (v.mine ? '한마디 답하기' : '공감 한마디 남기기') + '" aria-label="공감 한마디">'
+      + '<div class="egm-tform"><input class="egm-tin" data-eg-count="row" type="text" maxlength="300" data-run="' + v.run_id + '" placeholder="' + (v.mine ? '한마디 답하기' : '공감 한마디 남기기') + '" aria-label="공감 한마디">'
       + '<button class="egm-tsend" type="button" data-tsend="' + v.run_id + '">남기기</button></div>'
       + '<div class="egm-terr" hidden></div></div>';
   }
